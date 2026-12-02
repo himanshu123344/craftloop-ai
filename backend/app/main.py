@@ -1,17 +1,30 @@
-﻿from fastapi import FastAPI
+﻿from pathlib import Path
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from app.core.config import settings
 from app.api.health import router as health_router
 from app.api.tasks import router as tasks_router
 
 app = FastAPI(
     title=settings.APP_NAME,
-    version="0.2.0",
+    version="0.4.0",
     docs_url="/docs",
     redoc_url="/redoc",
 )
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.include_router(health_router, prefix=settings.API_V1_PREFIX)
 app.include_router(tasks_router, prefix=settings.API_V1_PREFIX)
+
+FRONTEND_INDEX = Path(__file__).resolve().parents[2] / "frontend" / "index.html"
 
 
 @app.get("/")
@@ -19,6 +32,12 @@ async def root():
     return {
         "message": f"Welcome to {settings.APP_NAME}",
         "app": settings.APP_NAME,
-        "version": "0.2.0",
+        "version": "0.4.0",
+        "dashboard": "/dashboard",
         "docs": "/docs",
     }
+
+
+@app.get("/dashboard", include_in_schema=False)
+async def serve_dashboard():
+    return FileResponse(FRONTEND_INDEX)
