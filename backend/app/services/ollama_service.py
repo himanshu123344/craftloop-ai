@@ -8,7 +8,7 @@ class OllamaService:
         self.model = settings.OLLAMA_MODEL
         self.timeout = settings.OLLAMA_TIMEOUT
 
-    async def generate(self, system_prompt: str, user_prompt: str) -> str:
+    async def generate(self, system_prompt: str, user_prompt: str, max_tokens: int = 350) -> str:
         payload = {
             "model": self.model,
             "messages": [
@@ -19,7 +19,7 @@ class OllamaService:
             "options": {
                 "temperature": 0.4,
                 "num_ctx": 2048,
-                "num_predict": 350,
+                "num_predict": max_tokens,
             },
         }
         async with httpx.AsyncClient(timeout=self.timeout) as client:

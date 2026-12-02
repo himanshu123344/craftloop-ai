@@ -2,7 +2,7 @@
 from sqlalchemy import select
 from app.database.session import AsyncSessionLocal
 from app.models.domain import BrandProfile, Task, AgentExecution, Approval
-from app.agents.registry import AGENT_PIPELINE
+from app.agents.registry import get_effective_pipeline
 from app.services.ollama_service import ollama_service
 from app.services.scheduler_service import dispatch_webhook
 from app.tools.web_search import search_web_snippets
@@ -14,6 +14,8 @@ async def run_agent_pipeline(task_id: str) -> None:
         task = result.scalar_one_or_none()
         if not task:
             return
+
+        pipeline = await get_effective_pipeline(db)
 
         brand_context = ""
         if task.brand_id:
@@ -48,7 +50,9 @@ async def run_agent_pipeline(task_id: str) -> None:
                 context_history.append(f"[{role}]:\n{prev.output_payload['response']}")
 
         try:
-            for spec in AGENT_PIPELINE:
+            for spec in pipeline:
+                if not spec.is_active and spec.step_order not in (9, 10):
+                    continue
                 if spec.step_order in completed_steps:
                     continue
                 if spec.step_order == 10 and not is_finalizing:
@@ -78,6 +82,7 @@ async def run_agent_pipeline(task_id: str) -> None:
                         "role": spec.role_title,
                         "used_web_search": bool(web_intel),
                         "used_brand_memory": bool(brand_context),
+                        "max_tokens": spec.max_tokens,
                     },
                 )
                 db.add(execution)
@@ -85,7 +90,9 @@ async def run_agent_pipeline(task_id: str) -> None:
                 await db.refresh(execution)
 
                 t0 = time.perf_counter()
-                output_text = await ollama_service.generate(spec.system_prompt, user_prompt)
+                output_text = await ollama_service.generate(
+                    spec.system_prompt, user_prompt, max_tokens=spec.max_tokens
+                )
                 elapsed_ms = int((time.perf_counter() - t0) * 1000)
 
                 execution.status = "completed"

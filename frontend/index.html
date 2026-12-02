@@ -8,6 +8,69 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Agent Studio Modal (Phase 7) -->
+  <div id="agentStudioModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-modal w-full max-w-4xl rounded-2xl p-6 shadow-2xl flex flex-col max-h-[88vh]">
+      <div class="flex items-center justify-between pb-4 border-b border-white/[0.08]">
+        <div>
+          <h2 class="text-base font-semibold text-white">Agent Studio • 10-Agent Pipeline Editor</h2>
+          <p class="text-xs text-zinc-400 mt-0.5">Customize system prompts, output token limits, or toggle agents on/off in PostgreSQL.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="resetAllAgents()" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-medium text-rose-300 transition cursor-pointer">
+            Reset Defaults
+          </button>
+          <button onclick="closeAgentStudioModal()" class="text-zinc-400 hover:text-white p-1.5 cursor-pointer">✕</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 flex-1 overflow-hidden">
+        <!-- Left Agent List -->
+        <div id="studioAgentList" class="space-y-1.5 overflow-y-auto pr-1 border-r border-white/[0.06]"></div>
+
+        <!-- Right Agent Editor -->
+        <form id="agentStudioForm" class="md:col-span-2 flex flex-col justify-between space-y-3 overflow-y-auto pl-1">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span id="studioAgentKey" class="text-[11px] font-mono text-indigo-300 bg-indigo-500/15 px-2.5 py-0.5 rounded">01_intent_planner</span>
+              <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                <input id="studioIsActive" type="checkbox" checked class="accent-[#6D5DFC] w-3.5 h-3.5" />
+                <span>Agent Enabled</span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-zinc-300 mb-1">Role Title</label>
+                <input id="studioRoleTitle" type="text" required
+                  class="w-full px-3 py-2 rounded-xl bg-[#070709] border border-white/10 text-xs text-white focus:outline-none focus:border-accent" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-zinc-300 mb-1">Max Output Tokens (<span id="studioTokenVal" class="font-mono text-indigo-300">350</span>)</label>
+                <input id="studioMaxTokens" type="range" min="150" max="1200" step="10" value="350"
+                  oninput="document.getElementById('studioTokenVal').textContent = this.value"
+                  class="w-full accent-[#6D5DFC] mt-2 cursor-pointer" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-zinc-300 mb-1">System Prompt Instructions</label>
+              <textarea id="studioSystemPrompt" rows="8" required
+                class="w-full px-3.5 py-2.5 rounded-xl bg-[#070709] border border-white/10 text-xs font-mono text-zinc-200 leading-relaxed focus:outline-none focus:border-accent"></textarea>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-2 border-t border-white/[0.06]">
+            <span id="studioStatusMsg" class="text-xs text-emerald-400"></span>
+            <button type="submit" class="px-5 py-2 rounded-xl btn-primary text-xs font-semibold text-white cursor-pointer">
+              Save Agent Config
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -64,6 +127,9 @@
     </div>
 
     <div class="flex items-center gap-2.5">
+            <button onclick="openAgentStudioModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-300 hover:text-white bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 transition cursor-pointer">
+        Agent Studio (<span id="activeAgentCount">10</span>)
+      </button>
       <button onclick="openScheduleModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-blue-300 hover:text-white bg-electric/15 hover:bg-electric/25 border border-electric/30 transition cursor-pointer">
         Autopilot (<span id="schedCount">0</span>)
       </button>
@@ -138,7 +204,10 @@
             <button onclick="openBrandModal()" class="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 text-xs font-medium text-zinc-200 transition cursor-pointer">
               + Brand Vault
             </button>
-            <button onclick="openScheduleModal()" class="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 text-xs font-medium text-blue-300 transition cursor-pointer">
+                  <button onclick="openAgentStudioModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-300 hover:text-white bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 transition cursor-pointer">
+        Agent Studio (<span id="activeAgentCount">10</span>)
+      </button>
+      <button onclick="openScheduleModal()" class="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 text-xs font-medium text-blue-300 transition cursor-pointer">
               + Autopilot Cron
             </button>
             <button onclick="openModal()" class="px-4 py-2 rounded-xl btn-primary text-xs font-semibold text-white cursor-pointer">
@@ -343,6 +412,69 @@
       </form>
 
       <div id="scheduleList" class="space-y-2 max-h-48 overflow-y-auto pt-2 border-t border-white/[0.06]"></div>
+    </div>
+  </div>
+
+  <!-- Agent Studio Modal (Phase 7) -->
+  <div id="agentStudioModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-modal w-full max-w-4xl rounded-2xl p-6 shadow-2xl flex flex-col max-h-[88vh]">
+      <div class="flex items-center justify-between pb-4 border-b border-white/[0.08]">
+        <div>
+          <h2 class="text-base font-semibold text-white">Agent Studio • 10-Agent Pipeline Editor</h2>
+          <p class="text-xs text-zinc-400 mt-0.5">Customize system prompts, output token limits, or toggle agents on/off in PostgreSQL.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="resetAllAgents()" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-medium text-rose-300 transition cursor-pointer">
+            Reset Defaults
+          </button>
+          <button onclick="closeAgentStudioModal()" class="text-zinc-400 hover:text-white p-1.5 cursor-pointer">✕</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 flex-1 overflow-hidden">
+        <!-- Left Agent List -->
+        <div id="studioAgentList" class="space-y-1.5 overflow-y-auto pr-1 border-r border-white/[0.06]"></div>
+
+        <!-- Right Agent Editor -->
+        <form id="agentStudioForm" class="md:col-span-2 flex flex-col justify-between space-y-3 overflow-y-auto pl-1">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span id="studioAgentKey" class="text-[11px] font-mono text-indigo-300 bg-indigo-500/15 px-2.5 py-0.5 rounded">01_intent_planner</span>
+              <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                <input id="studioIsActive" type="checkbox" checked class="accent-[#6D5DFC] w-3.5 h-3.5" />
+                <span>Agent Enabled</span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-zinc-300 mb-1">Role Title</label>
+                <input id="studioRoleTitle" type="text" required
+                  class="w-full px-3 py-2 rounded-xl bg-[#070709] border border-white/10 text-xs text-white focus:outline-none focus:border-accent" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-zinc-300 mb-1">Max Output Tokens (<span id="studioTokenVal" class="font-mono text-indigo-300">350</span>)</label>
+                <input id="studioMaxTokens" type="range" min="150" max="1200" step="10" value="350"
+                  oninput="document.getElementById('studioTokenVal').textContent = this.value"
+                  class="w-full accent-[#6D5DFC] mt-2 cursor-pointer" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-zinc-300 mb-1">System Prompt Instructions</label>
+              <textarea id="studioSystemPrompt" rows="8" required
+                class="w-full px-3.5 py-2.5 rounded-xl bg-[#070709] border border-white/10 text-xs font-mono text-zinc-200 leading-relaxed focus:outline-none focus:border-accent"></textarea>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-2 border-t border-white/[0.06]">
+            <span id="studioStatusMsg" class="text-xs text-emerald-400"></span>
+            <button type="submit" class="px-5 py-2 rounded-xl btn-primary text-xs font-semibold text-white cursor-pointer">
+              Save Agent Config
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
 
@@ -637,6 +769,86 @@
       navigator.clipboard.writeText(document.getElementById('finalOutputText').textContent);
     }
 
+    let studioAgents = [];
+    let selectedStudioAgentName = null;
+
+    function openAgentStudioModal() {
+      document.getElementById('agentStudioModal').classList.remove('hidden');
+      loadStudioAgents();
+    }
+    function closeAgentStudioModal() {
+      document.getElementById('agentStudioModal').classList.add('hidden');
+    }
+
+    async function loadStudioAgents() {
+      const res = await fetch(`${API}/agents`);
+      if (!res.ok) return;
+      studioAgents = await res.json();
+      const activeCount = studioAgents.filter(a => a.is_active).length;
+      document.getElementById('activeAgentCount').textContent = activeCount;
+      if (!selectedStudioAgentName && studioAgents.length) {
+        selectedStudioAgentName = studioAgents[0].name;
+      }
+      renderStudioList();
+      if (selectedStudioAgentName) selectStudioAgent(selectedStudioAgentName);
+    }
+
+    function renderStudioList() {
+      const list = document.getElementById('studioAgentList');
+      list.innerHTML = studioAgents.map(a => {
+        const active = a.name === selectedStudioAgentName;
+        return `
+          <button type="button" onclick="selectStudioAgent('${a.name}')"
+            class="w-full text-left p-2.5 rounded-xl border transition cursor-pointer ${active ? 'bg-[#151522] border-accent/60' : 'bg-transparent border-transparent hover:bg-white/[0.03]'}">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-mono text-indigo-300">0${a.step_order}`.slice(-2) + ` • ${a.max_tokens}t</span>
+              <span class="w-1.5 h-1.5 rounded-full ${a.is_active ? 'bg-emerald-400' : 'bg-zinc-600'}"></span>
+            </div>
+            <p class="text-xs font-medium text-white truncate mt-0.5">${a.role_title}</p>
+          </button>`;
+      }).join('');
+    }
+
+    function selectStudioAgent(name) {
+      selectedStudioAgentName = name;
+      renderStudioList();
+      const ag = studioAgents.find(a => a.name === name);
+      if (!ag) return;
+      document.getElementById('studioAgentKey').textContent = ag.name;
+      document.getElementById('studioRoleTitle').value = ag.role_title;
+      document.getElementById('studioMaxTokens').value = ag.max_tokens;
+      document.getElementById('studioTokenVal').textContent = ag.max_tokens;
+      document.getElementById('studioSystemPrompt').value = ag.system_prompt;
+      document.getElementById('studioIsActive').checked = ag.is_active;
+      document.getElementById('studioStatusMsg').textContent = '';
+    }
+
+    document.getElementById('agentStudioForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!selectedStudioAgentName) return;
+      const res = await fetch(`${API}/agents/${selectedStudioAgentName}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role_title: document.getElementById('studioRoleTitle').value.trim(),
+          max_tokens: parseInt(document.getElementById('studioMaxTokens').value, 10),
+          system_prompt: document.getElementById('studioSystemPrompt').value.trim(),
+          is_active: document.getElementById('studioIsActive').checked,
+        })
+      });
+      if (res.ok) {
+        document.getElementById('studioStatusMsg').textContent = 'Saved to PostgreSQL!';
+        await loadStudioAgents();
+      }
+    });
+
+    async function resetAllAgents() {
+      await fetch(`${API}/agents/reset`, { method: 'POST' });
+      document.getElementById('studioStatusMsg').textContent = 'All 10 agents reset to defaults.';
+      await loadStudioAgents();
+    }
+
+    loadStudioAgents();
     checkHealth();
     loadBrands();
     loadSchedules();
@@ -648,3 +860,4 @@
   </script>
 </body>
 </html>
+

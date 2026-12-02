@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse
 from app.core.config import settings
 from app.api.health import router as health_router
 from app.api.tasks import router as tasks_router
+from app.api.agents import router as agents_router
 from app.services.scheduler_service import start_scheduler, stop_scheduler
 
 
@@ -18,7 +19,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title=settings.APP_NAME,
-    version="1.0.0",
+    version="1.1.0",
     docs_url="/docs",
     redoc_url="/redoc",
     lifespan=lifespan,
@@ -34,6 +35,7 @@ app.add_middleware(
 
 app.include_router(health_router, prefix=settings.API_V1_PREFIX)
 app.include_router(tasks_router, prefix=settings.API_V1_PREFIX)
+app.include_router(agents_router, prefix=settings.API_V1_PREFIX)
 
 FRONTEND_INDEX = Path(__file__).resolve().parents[2] / "frontend" / "index.html"
 
@@ -43,7 +45,7 @@ async def root():
     return {
         "message": f"Welcome to {settings.APP_NAME}",
         "app": settings.APP_NAME,
-        "version": "1.0.0",
+        "version": "1.1.0",
         "dashboard": "/dashboard",
         "docs": "/docs",
     }
