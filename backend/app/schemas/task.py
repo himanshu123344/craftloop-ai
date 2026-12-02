@@ -1,0 +1,58 @@
+﻿from datetime import datetime
+from typing import Any
+from pydantic import BaseModel, Field
+
+
+class TaskCreate(BaseModel):
+    title: str = Field(..., min_length=3, max_length=255)
+    description: str = Field(..., min_length=5)
+
+
+class AgentExecutionRead(BaseModel):
+    id: str
+    task_id: str
+    agent_name: str
+    step_order: int
+    status: str
+    input_payload: dict[str, Any] | None = None
+    output_payload: dict[str, Any] | None = None
+    error_message: str | None = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class ApprovalRead(BaseModel):
+    id: str
+    task_id: str
+    agent_name: str
+    action_summary: str
+    proposed_data: dict[str, Any] | None = None
+    status: str
+    reviewer_notes: str | None = None
+    created_at: datetime
+    resolved_at: datetime | None = None
+
+    model_config = {"from_attributes": True}
+
+
+class ApprovalDecision(BaseModel):
+    decision: str = Field(..., pattern="^(approved|rejected)$")
+    reviewer_notes: str | None = None
+
+
+class TaskRead(BaseModel):
+    id: str
+    title: str
+    description: str
+    status: str
+    final_output: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class TaskDetailRead(TaskRead):
+    executions: list[AgentExecutionRead] = []
+    approvals: list[ApprovalRead] = []
