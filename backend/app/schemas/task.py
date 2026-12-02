@@ -3,9 +3,24 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 
+class BrandProfileCreate(BaseModel):
+    name: str = Field(..., min_length=2, max_length=150)
+    industry: str = Field(..., min_length=2, max_length=150)
+    target_audience: str = Field(..., min_length=3)
+    brand_voice: str = Field(default="Professional, modern, and conversion-focused", max_length=255)
+    core_offerings: str = Field(..., min_length=3)
+
+
+class BrandProfileRead(BrandProfileCreate):
+    id: str
+    created_at: datetime
+    model_config = {"from_attributes": True}
+
+
 class TaskCreate(BaseModel):
     title: str = Field(..., min_length=3, max_length=255)
     description: str = Field(..., min_length=5)
+    brand_id: str | None = None
 
 
 class AgentExecutionRead(BaseModel):
@@ -18,7 +33,6 @@ class AgentExecutionRead(BaseModel):
     output_payload: dict[str, Any] | None = None
     error_message: str | None = None
     created_at: datetime
-
     model_config = {"from_attributes": True}
 
 
@@ -32,7 +46,6 @@ class ApprovalRead(BaseModel):
     reviewer_notes: str | None = None
     created_at: datetime
     resolved_at: datetime | None = None
-
     model_config = {"from_attributes": True}
 
 
@@ -43,13 +56,13 @@ class ApprovalDecision(BaseModel):
 
 class TaskRead(BaseModel):
     id: str
+    brand_id: str | None = None
     title: str
     description: str
     status: str
     final_output: str | None = None
     created_at: datetime
     updated_at: datetime
-
     model_config = {"from_attributes": True}
 
 

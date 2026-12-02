@@ -1,20 +1,51 @@
 ﻿from datetime import datetime, timezone
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.database.session import get_db
-from app.models.domain import Task, Approval
-from app.schemas.task import TaskCreate, TaskRead, TaskDetailRead, ApprovalRead, ApprovalDecision
+from app.models.domain import BrandProfile, Task, Approval
+from app.schemas.task import (
+    BrandProfileCreate,
+    BrandProfileRead,
+    TaskCreate,
+    TaskRead,
+    TaskDetailRead,
+    ApprovalRead,
+    ApprovalDecision,
+)
 from app.workflows.orchestrator import run_agent_pipeline
 
-router = APIRouter(prefix="/tasks", tags=["Tasks & Approvals"])
+router = APIRouter(prefix="/tasks", tags=["Tasks, Brands & Approvals"])
 
 
+# --- Brand Vault Memory Endpoints ---
+@router.post("/brands", response_model=BrandProfileRead, status_code=status.HTTP_201_CREATED)
+async def create_brand_profile(payload: BrandProfileCreate, db: AsyncSession = Depends(get_db)):
+    brand = BrandProfile(**payload.model_dump())
+    db.add(brand)
+    await db.commit()
+    await db.refresh(brand)
+    return brand
+
+
+@router.get("/brands", response_model=list[BrandProfileRead])
+async def list_brand_profiles(db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(BrandProfile).order_by(BrandProfile.created_at.desc()))
+    return list(result.scalars().all())
+
+
+# --- Task & Orchestration Endpoints ---
 @router.post("", response_model=TaskRead, status_code=status.HTTP_201_CREATED)
 async def create_task(payload: TaskCreate, db: AsyncSession = Depends(get_db)):
-    task = Task(title=payload.title, description=payload.description, status="pending")
+    task = Task(
+        title=payload.title,
+        description=payload.description,
+        brand_id=payload.brand_id or None,
+        status="pending",
+    )
     db.add(task)
     await db.commit()
     await db.refresh(task)
@@ -42,7 +73,7 @@ async def trigger_task_pipeline(
 
 
 @router.get("", response_model=list[TaskRead])
-async def list_tasks(limit: int = 20, db: AsyncSession = Depends(get_db)):
+async def list_tasks(limit: int = 50, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(Task).order_by(Task.created_at.desc()).limit(limit))
     return list(result.scalars().all())
 
@@ -59,6 +90,52 @@ async def get_task(task_id: str, db: AsyncSession = Depends(get_db)):
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
     return task
+
+
+@router.get("/{task_id}/export", response_class=PlainTextResponse)
+async def export_task_markdown(task_id: str, db: AsyncSession = Depends(get_db)):
+    stmt = (
+        select(Task)
+        .where(Task.id == task_id)
+        .options(selectinload(Task.executions))
+    )
+    result = await db.execute(stmt)
+    task = result.scalar_one_or_none()
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    lines = [
+        f"# {task.title}",
+        f"**Status:** `{task.status}` | **Mission ID:** `{task.id}`",
+        "",
+        "## Objective & Brief",
+        task.description,
+        "",
+    ]
+    if task.final_output:
+        lines.extend(["## Executive Summary (Agent 10)", task.final_output, ""])
+
+    lines.append("## Sequential Agent Deliverables")
+    for ex in sorted(task.executions, key=lambda x: x.step_order):
+        role = (ex.output_payload or {}).get("role", ex.agent_name)
+        resp = (ex.output_payload or {}).get("response", "_Pending_")
+        lines.extend([f"### Step {ex.step_order}: {role}", resp, ""])
+
+    filename = f"craftloop-mission-{task.id[:8]}.md"
+    return PlainTextResponse(
+        content="\n".join(lines),
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_task(task_id: str, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Task).where(Task.id == task_id))
+    task = result.scalar_one_or_none()
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    await db.delete(task)
+    await db.commit()
 
 
 @router.post("/approvals/{approval_id}/resolve", response_model=ApprovalRead)

@@ -9,10 +9,23 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class BrandProfile(Base):
+    __tablename__ = "brand_profiles"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    name: Mapped[str] = mapped_column(String(150), nullable=False, unique=True)
+    industry: Mapped[str] = mapped_column(String(150), nullable=False)
+    target_audience: Mapped[str] = mapped_column(Text, nullable=False)
+    brand_voice: Mapped[str] = mapped_column(String(255), default="Professional, modern, and conversion-focused")
+    core_offerings: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
 class Task(Base):
     __tablename__ = "tasks"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    brand_id: Mapped[str | None] = mapped_column(ForeignKey("brand_profiles.id", ondelete="SET NULL"), nullable=True)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(50), default="pending", index=True)
@@ -20,6 +33,7 @@ class Task(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
+    brand: Mapped["BrandProfile | None"] = relationship()
     executions: Mapped[list["AgentExecution"]] = relationship(back_populates="task", cascade="all, delete-orphan")
     approvals: Mapped[list["Approval"]] = relationship(back_populates="task", cascade="all, delete-orphan")
 
@@ -48,7 +62,7 @@ class Approval(Base):
     agent_name: Mapped[str] = mapped_column(String(100), nullable=False)
     action_summary: Mapped[str] = mapped_column(Text, nullable=False)
     proposed_data: Mapped[dict | None] = mapped_column(JSON, nullable=True)
-    status: Mapped[str] = mapped_column(String(50), default="pending", index=True)  # pending, approved, rejected
+    status: Mapped[str] = mapped_column(String(50), default="pending", index=True)
     reviewer_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
