@@ -1,16 +1,27 @@
-﻿from pathlib import Path
+﻿from contextlib import asynccontextmanager
+from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from app.core.config import settings
 from app.api.health import router as health_router
 from app.api.tasks import router as tasks_router
+from app.services.scheduler_service import start_scheduler, stop_scheduler
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    start_scheduler()
+    yield
+    stop_scheduler()
+
 
 app = FastAPI(
     title=settings.APP_NAME,
-    version="0.4.0",
+    version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -32,7 +43,7 @@ async def root():
     return {
         "message": f"Welcome to {settings.APP_NAME}",
         "app": settings.APP_NAME,
-        "version": "0.4.0",
+        "version": "1.0.0",
         "dashboard": "/dashboard",
         "docs": "/docs",
     }

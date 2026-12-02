@@ -6,10 +6,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.database.session import get_db
-from app.models.domain import BrandProfile, Task, Approval
+from app.models.domain import BrandProfile, ScheduledMission, Task, Approval
 from app.schemas.task import (
     BrandProfileCreate,
     BrandProfileRead,
+    ScheduledMissionCreate,
+    ScheduledMissionRead,
     TaskCreate,
     TaskRead,
     TaskDetailRead,
@@ -18,10 +20,10 @@ from app.schemas.task import (
 )
 from app.workflows.orchestrator import run_agent_pipeline
 
-router = APIRouter(prefix="/tasks", tags=["Tasks, Brands & Approvals"])
+router = APIRouter(prefix="/tasks", tags=["Tasks, Brands & Schedules"])
 
 
-# --- Brand Vault Memory Endpoints ---
+# --- Brand Vault Memory ---
 @router.post("/brands", response_model=BrandProfileRead, status_code=status.HTTP_201_CREATED)
 async def create_brand_profile(payload: BrandProfileCreate, db: AsyncSession = Depends(get_db)):
     brand = BrandProfile(**payload.model_dump())
@@ -37,13 +39,43 @@ async def list_brand_profiles(db: AsyncSession = Depends(get_db)):
     return list(result.scalars().all())
 
 
-# --- Task & Orchestration Endpoints ---
+# --- Autonomous Recurring Schedules ---
+@router.post("/schedules", response_model=ScheduledMissionRead, status_code=status.HTTP_201_CREATED)
+async def create_scheduled_mission(payload: ScheduledMissionCreate, db: AsyncSession = Depends(get_db)):
+    data = payload.model_dump()
+    data["brand_id"] = data["brand_id"] or None
+    data["webhook_url"] = data["webhook_url"] or None
+    sched = ScheduledMission(**data)
+    db.add(sched)
+    await db.commit()
+    await db.refresh(sched)
+    return sched
+
+
+@router.get("/schedules", response_model=list[ScheduledMissionRead])
+async def list_scheduled_missions(db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(ScheduledMission).order_by(ScheduledMission.created_at.desc()))
+    return list(result.scalars().all())
+
+
+@router.delete("/schedules/{schedule_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_scheduled_mission(schedule_id: str, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(ScheduledMission).where(ScheduledMission.id == schedule_id))
+    sched = result.scalar_one_or_none()
+    if not sched:
+        raise HTTPException(status_code=404, detail="Schedule not found")
+    await db.delete(sched)
+    await db.commit()
+
+
+# --- Tasks & Orchestration ---
 @router.post("", response_model=TaskRead, status_code=status.HTTP_201_CREATED)
 async def create_task(payload: TaskCreate, db: AsyncSession = Depends(get_db)):
     task = Task(
         title=payload.title,
         description=payload.description,
         brand_id=payload.brand_id or None,
+        webhook_url=payload.webhook_url or None,
         status="pending",
     )
     db.add(task)
@@ -119,7 +151,8 @@ async def export_task_markdown(task_id: str, db: AsyncSession = Depends(get_db))
     for ex in sorted(task.executions, key=lambda x: x.step_order):
         role = (ex.output_payload or {}).get("role", ex.agent_name)
         resp = (ex.output_payload or {}).get("response", "_Pending_")
-        lines.extend([f"### Step {ex.step_order}: {role}", resp, ""])
+        ms = f" ({ex.duration_ms} ms)" if ex.duration_ms is not None else ""
+        lines.extend([f"### Step {ex.step_order}: {role}{ms}", resp, ""])
 
     filename = f"craftloop-mission-{task.id[:8]}.md"
     return PlainTextResponse(

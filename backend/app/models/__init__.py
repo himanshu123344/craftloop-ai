@@ -1,3 +1,3 @@
-﻿from app.models.domain import BrandProfile, Task, AgentExecution, Approval
+﻿from app.models.domain import BrandProfile, ScheduledMission, Task, AgentExecution, Approval
 
-__all__ = ["BrandProfile", "Task", "AgentExecution", "Approval"]
+__all__ = ["BrandProfile", "ScheduledMission", "Task", "AgentExecution", "Approval"]

@@ -17,10 +17,27 @@ class BrandProfileRead(BrandProfileCreate):
     model_config = {"from_attributes": True}
 
 
+class ScheduledMissionCreate(BaseModel):
+    title: str = Field(..., min_length=3, max_length=255)
+    description: str = Field(..., min_length=5)
+    brand_id: str | None = None
+    interval_hours: int = Field(default=24, ge=1, le=720)
+    webhook_url: str | None = None
+
+
+class ScheduledMissionRead(ScheduledMissionCreate):
+    id: str
+    is_active: bool
+    last_run_at: datetime | None = None
+    created_at: datetime
+    model_config = {"from_attributes": True}
+
+
 class TaskCreate(BaseModel):
     title: str = Field(..., min_length=3, max_length=255)
     description: str = Field(..., min_length=5)
     brand_id: str | None = None
+    webhook_url: str | None = None
 
 
 class AgentExecutionRead(BaseModel):
@@ -29,6 +46,7 @@ class AgentExecutionRead(BaseModel):
     agent_name: str
     step_order: int
     status: str
+    duration_ms: int | None = None
     input_payload: dict[str, Any] | None = None
     output_payload: dict[str, Any] | None = None
     error_message: str | None = None
@@ -60,6 +78,7 @@ class TaskRead(BaseModel):
     title: str
     description: str
     status: str
+    webhook_url: str | None = None
     final_output: str | None = None
     created_at: datetime
     updated_at: datetime

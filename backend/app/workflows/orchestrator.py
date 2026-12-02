@@ -1,8 +1,10 @@
-﻿from sqlalchemy import select
+﻿import time
+from sqlalchemy import select
 from app.database.session import AsyncSessionLocal
 from app.models.domain import BrandProfile, Task, AgentExecution, Approval
 from app.agents.registry import AGENT_PIPELINE
 from app.services.ollama_service import ollama_service
+from app.services.scheduler_service import dispatch_webhook
 from app.tools.web_search import search_web_snippets
 
 
@@ -13,7 +15,6 @@ async def run_agent_pipeline(task_id: str) -> None:
         if not task:
             return
 
-        # Load Brand Memory if attached
         brand_context = ""
         if task.brand_id:
             b_res = await db.execute(select(BrandProfile).where(BrandProfile.id == task.brand_id))
@@ -26,7 +27,6 @@ async def run_agent_pipeline(task_id: str) -> None:
                     f"Core Offerings: {brand.core_offerings}\n"
                 )
 
-        # Check existing completed executions so retries resume cleanly
         exec_res = await db.execute(
             select(AgentExecution)
             .where(AgentExecution.task_id == task.id, AgentExecution.status == "completed")
@@ -54,7 +54,6 @@ async def run_agent_pipeline(task_id: str) -> None:
                 if spec.step_order == 10 and not is_finalizing:
                     break
 
-                # Live Web Research Tool for Market Researcher (Step 2) & SEO Strategist (Step 3)
                 web_intel = ""
                 if spec.step_order in (2, 3):
                     query = f"{task.title} market trends keywords" if spec.step_order == 2 else f"{task.title} SEO keywords search intent"
@@ -85,9 +84,12 @@ async def run_agent_pipeline(task_id: str) -> None:
                 await db.commit()
                 await db.refresh(execution)
 
+                t0 = time.perf_counter()
                 output_text = await ollama_service.generate(spec.system_prompt, user_prompt)
+                elapsed_ms = int((time.perf_counter() - t0) * 1000)
 
                 execution.status = "completed"
+                execution.duration_ms = elapsed_ms
                 execution.output_payload = {"role": spec.role_title, "response": output_text}
                 await db.commit()
 
@@ -109,6 +111,17 @@ async def run_agent_pipeline(task_id: str) -> None:
             task.final_output = context_history[-1] if context_history else ""
             task.status = "completed"
             await db.commit()
+
+            if task.webhook_url:
+                await dispatch_webhook(
+                    task.webhook_url,
+                    {
+                        "event": "craftloop.mission.completed",
+                        "task_id": task.id,
+                        "title": task.title,
+                        "final_output": task.final_output,
+                    },
+                )
 
         except Exception as exc:
             task.status = "failed"
