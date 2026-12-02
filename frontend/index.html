@@ -614,7 +614,7 @@
       document.getElementById('detailTitle').textContent = task.title;
       document.getElementById('detailDesc').textContent = task.description;
       document.getElementById('exportBtn').href = `/tasks//export`;
-      document.getElementById('reportBtn').href = `/tasks//report`;
+      document.getElementById('reportBtn').href = `/api/v1/tasks/${task.id}/report`;
 
       const brandBadge = document.getElementById('detailBrandBadge');
       const brandObj = allBrands.find(b => b.id === task.brand_id);
@@ -915,5 +915,6 @@
   </script>
 </body>
 </html>
+
 
 
