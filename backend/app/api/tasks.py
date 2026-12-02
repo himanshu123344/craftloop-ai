@@ -1,5 +1,5 @@
 ﻿from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -7,6 +7,7 @@ from sqlalchemy.orm import selectinload
 from app.database.session import get_db
 from app.models.domain import Task, Approval
 from app.schemas.task import TaskCreate, TaskRead, TaskDetailRead, ApprovalRead, ApprovalDecision
+from app.workflows.orchestrator import run_agent_pipeline
 
 router = APIRouter(prefix="/tasks", tags=["Tasks & Approvals"])
 
@@ -15,6 +16,26 @@ router = APIRouter(prefix="/tasks", tags=["Tasks & Approvals"])
 async def create_task(payload: TaskCreate, db: AsyncSession = Depends(get_db)):
     task = Task(title=payload.title, description=payload.description, status="pending")
     db.add(task)
+    await db.commit()
+    await db.refresh(task)
+    return task
+
+
+@router.post("/{task_id}/run", response_model=TaskRead)
+async def trigger_task_pipeline(
+    task_id: str,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(Task).where(Task.id == task_id))
+    task = result.scalar_one_or_none()
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    if task.status == "running":
+        raise HTTPException(status_code=400, detail="Task pipeline is already running")
+
+    background_tasks.add_task(run_agent_pipeline, task.id)
+    task.status = "queued"
     await db.commit()
     await db.refresh(task)
     return task
@@ -44,6 +65,7 @@ async def get_task(task_id: str, db: AsyncSession = Depends(get_db)):
 async def resolve_approval(
     approval_id: str,
     payload: ApprovalDecision,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(select(Approval).where(Approval.id == approval_id))
@@ -56,6 +78,16 @@ async def resolve_approval(
     approval.status = payload.decision
     approval.reviewer_notes = payload.reviewer_notes
     approval.resolved_at = datetime.now(timezone.utc)
+
+    task_res = await db.execute(select(Task).where(Task.id == approval.task_id))
+    task = task_res.scalar_one_or_none()
+    if task:
+        if payload.decision == "approved":
+            task.status = "approved_to_finalize"
+            background_tasks.add_task(run_agent_pipeline, task.id)
+        else:
+            task.status = "rejected"
+
     await db.commit()
     await db.refresh(approval)
     return approval
