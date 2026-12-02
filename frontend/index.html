@@ -3,178 +3,415 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Craftloop AI — Business Command Center</title>
+  <title>Craftloop AI — Autonomous Command Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            canvas: '#070709',
+            surface: '#0D0D12',
+            elevated: '#13131B',
+            accent: '#6D5DFC',
+            electric: '#3B82F6',
+          }
+        }
+      }
+    }
+  </script>
   <style>
-    body { background-color: #070709; color: #F3F4F6; font-family: 'Inter', system-ui, sans-serif; }
-    .glass { background: rgba(13, 13, 18, 0.85); backdrop-filter: blur(14px); border: 1px solid rgba(109, 93, 252, 0.18); }
-    .glow-btn { background: linear-gradient(135deg, #6D5DFC, #3B82F6); transition: all 0.2s ease; }
-    .glow-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(109, 93, 252, 0.35); }
-    ::-webkit-scrollbar { width: 6px; }
-    ::-webkit-scrollbar-thumb { background: #262636; border-radius: 999px; }
+    body {
+      background-color: #070709;
+      color: #F4F4F6;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      -webkit-font-smoothing: antialiased;
+    }
+    .panel {
+      background: #0D0D12;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .glass-modal {
+      background: rgba(13, 13, 18, 0.92);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #6D5DFC 0%, #3B82F6 100%);
+      transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.15s ease;
+    }
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 25px -4px rgba(109, 93, 252, 0.45);
+    }
+    .btn-primary:active { transform: translateY(0); }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.22); }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
-  <!-- Top Navbar -->
-  <header class="glass sticky top-0 z-30 px-6 py-4 flex items-center justify-between border-b border-white/10">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-xl glow-btn flex items-center justify-center font-bold text-white">C</div>
-      <div>
-        <h1 class="text-lg font-semibold tracking-tight">Craftloop AI <span class="text-xs px-2 py-0.5 rounded-full bg-[#6D5DFC]/20 text-[#9F94FF] ml-2">10-Agent Engine</span></h1>
-        <p class="text-xs text-gray-400">Local Autonomous Business Command Center • Qwen3:1.7b</p>
+<body class="h-screen overflow-hidden flex flex-col select-none">
+
+  <!-- Top Navigation Bar -->
+  <header class="h-14 shrink-0 bg-[#0A0A0E]/90 backdrop-blur-md border-b border-white/[0.07] px-5 flex items-center justify-between z-20">
+    <div class="flex items-center gap-3.5">
+      <div class="w-8 h-8 rounded-lg btn-primary flex items-center justify-center shadow-inner">
+        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+        </svg>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <span class="font-semibold text-[15px] tracking-tight text-white">Craftloop AI</span>
+        <span class="text-white/20">/</span>
+        <span class="text-xs text-zinc-400 font-medium">Command Center</span>
       </div>
     </div>
-    <div class="flex items-center gap-4 text-xs">
-      <span id="healthBadge" class="px-3 py-1.5 rounded-full bg-white/5 text-gray-300 border border-white/10">Checking system...</span>
-      <a href="/docs" target="_blank" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 border border-white/10">API Docs</a>
+
+    <div class="flex items-center gap-3">
+      <div class="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.03] border border-white/[0.07] text-[11px] font-mono text-zinc-400">
+        <span class="w-1.5 h-1.5 rounded-full bg-violet-400"></span>
+        qwen3:1.7b
+      </div>
+      <div id="healthPill" class="flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.03] border border-white/[0.07] text-[11px] font-medium text-zinc-400">
+        <span class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
+        Connecting...
+      </div>
+      <a href="/docs" target="_blank" class="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-300 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] transition">
+        API Docs ↗
+      </a>
     </div>
   </header>
 
-  <!-- Main Grid -->
-  <main class="flex-1 max-w-7xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
-    <!-- Left Column: New Mission + Task Queue -->
-    <section class="lg:col-span-4 space-y-6">
-      <div class="glass rounded-2xl p-5">
-        <h2 class="text-sm font-semibold uppercase tracking-wider text-[#9F94FF] mb-4">Launch New AI Mission</h2>
-        <form id="taskForm" class="space-y-3">
-          <div>
-            <label class="block text-xs text-gray-400 mb-1">Mission Title</label>
-            <input id="titleInput" type="text" required placeholder="e.g., Craftloop SEO & Reels Growth Plan"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-[#070709] border border-white/10 text-sm focus:outline-none focus:border-[#6D5DFC]" />
+  <!-- Main Application Shell -->
+  <div class="flex-1 flex overflow-hidden">
+
+    <!-- Left Sidebar: Mission Directory -->
+    <aside class="w-80 shrink-0 bg-[#09090D] border-r border-white/[0.07] flex flex-col">
+      <div class="p-4 border-b border-white/[0.06] space-y-3">
+        <button onclick="openModal()" class="w-full py-2.5 px-4 rounded-xl btn-primary text-xs font-semibold text-white flex items-center justify-center gap-2 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+          New AI Mission
+        </button>
+
+        <div class="relative">
+          <svg class="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/>
+          </svg>
+          <input id="searchInput" oninput="renderTaskList()" type="text" placeholder="Filter missions..."
+            class="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#0D0D12] border border-white/[0.07] text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-accent/60 transition" />
+        </div>
+      </div>
+
+      <div class="px-4 py-2.5 flex items-center justify-between text-[11px] font-medium text-zinc-500 uppercase tracking-wider">
+        <span>Recent Missions</span>
+        <span id="missionCount" class="font-mono text-zinc-400">0</span>
+      </div>
+
+      <div id="taskList" class="flex-1 overflow-y-auto px-3 pb-4 space-y-1.5"></div>
+    </aside>
+
+    <!-- Right Main Workspace -->
+    <main class="flex-1 overflow-y-auto bg-canvas">
+      <div class="max-w-5xl mx-auto p-6 lg:p-8 space-y-6">
+
+        <!-- KPI Metrics Row -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+          <div class="panel rounded-xl p-4">
+            <p class="text-[11px] font-medium text-zinc-400">Total Missions</p>
+            <p id="statTotal" class="text-2xl font-semibold tracking-tight text-white mt-1 font-mono">0</p>
           </div>
-          <div>
-            <label class="block text-xs text-gray-400 mb-1">Objective & Context</label>
-            <textarea id="descInput" rows="3" required placeholder="Describe target audience, offer, or deliverables..."
-              class="w-full px-3.5 py-2.5 rounded-xl bg-[#070709] border border-white/10 text-sm focus:outline-none focus:border-[#6D5DFC]"></textarea>
+          <div class="panel rounded-xl p-4">
+            <p class="text-[11px] font-medium text-zinc-400">Active / Running</p>
+            <p id="statRunning" class="text-2xl font-semibold tracking-tight text-electric mt-1 font-mono">0</p>
           </div>
-          <button type="submit" class="w-full py-2.5 rounded-xl glow-btn text-sm font-medium text-white cursor-pointer">
-            Create & Run 10-Agent Pipeline
+          <div class="panel rounded-xl p-4">
+            <p class="text-[11px] font-medium text-zinc-400">Awaiting Approval</p>
+            <p id="statApproval" class="text-2xl font-semibold tracking-tight text-amber-400 mt-1 font-mono">0</p>
+          </div>
+          <div class="panel rounded-xl p-4">
+            <p class="text-[11px] font-medium text-zinc-400">Completed</p>
+            <p id="statCompleted" class="text-2xl font-semibold tracking-tight text-emerald-400 mt-1 font-mono">0</p>
+          </div>
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="panel rounded-2xl p-16 text-center flex flex-col items-center justify-center border-dashed border-white/10">
+          <div class="w-12 h-12 rounded-2xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent mb-4">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+            </svg>
+          </div>
+          <h2 class="text-base font-semibold text-white">Select a Mission to Inspect</h2>
+          <p class="text-xs text-zinc-400 max-w-md mt-1.5 leading-relaxed">
+            Choose an existing mission from the sidebar or launch a new 10-agent autonomous workflow to monitor live execution steps and human-in-the-loop approvals.
+          </p>
+          <button onclick="openModal()" class="mt-5 px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white transition">
+            + Launch First Mission
           </button>
-        </form>
-      </div>
-
-      <div class="glass rounded-2xl p-5">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-sm font-semibold uppercase tracking-wider text-gray-300">Mission History</h2>
-          <button onclick="loadTasks()" class="text-xs text-[#3B82F6] hover:underline">Refresh</button>
         </div>
-        <div id="taskList" class="space-y-2.5 max-h-[420px] overflow-y-auto pr-1"></div>
-      </div>
-    </section>
 
-    <!-- Right Column: Live Execution Inspector & Approval Gate -->
-    <section class="lg:col-span-8 space-y-6">
-      <div id="emptyState" class="glass rounded-2xl p-12 text-center text-gray-400">
-        <p class="text-base font-medium text-gray-200 mb-1">No Mission Selected</p>
-        <p class="text-xs">Launch a new AI mission or select one from the left panel to inspect all 10 agents live.</p>
-      </div>
+        <!-- Active Mission Detail View -->
+        <div id="detailPanel" class="hidden space-y-6 select-text">
 
-      <div id="detailPanel" class="hidden space-y-6">
-        <!-- Mission Header -->
-        <div class="glass rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div class="flex items-center gap-2.5">
-              <h2 id="detailTitle" class="text-xl font-semibold text-white"></h2>
-              <span id="detailStatus" class="text-xs px-2.5 py-1 rounded-full font-medium"></span>
+          <!-- Mission Top Card -->
+          <div class="panel rounded-2xl p-6">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+              <div class="space-y-1.5 max-w-2xl">
+                <div class="flex items-center gap-2.5">
+                  <span id="detailId" class="text-[11px] font-mono text-zinc-500 bg-white/[0.04] px-2 py-0.5 rounded"></span>
+                  <span id="detailStatus" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full"></span>
+                </div>
+                <h1 id="detailTitle" class="text-xl font-semibold tracking-tight text-white"></h1>
+                <p id="detailDesc" class="text-xs text-zinc-400 leading-relaxed"></p>
+              </div>
+
+              <div class="flex items-center gap-2.5">
+                <button id="rerunBtn" onclick="triggerSelectedTask()"
+                  class="px-4 py-2 rounded-xl btn-primary text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer">
+                  <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
+                    <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/>
+                  </svg>
+                  Run 10-Agent Pipeline
+                </button>
+              </div>
             </div>
-            <p id="detailDesc" class="text-sm text-gray-400 mt-1"></p>
+
+            <!-- 10-Step Visual Progress Bar -->
+            <div class="mt-6 pt-5 border-t border-white/[0.06]">
+              <div class="flex items-center justify-between text-[11px] text-zinc-400 mb-2">
+                <span>Sequential Pipeline Progress</span>
+                <span id="progressLabel" class="font-mono text-zinc-300">0 / 10 Agents</span>
+              </div>
+              <div class="grid grid-cols-10 gap-1.5" id="stepBar"></div>
+            </div>
           </div>
-          <button id="rerunBtn" onclick="triggerSelectedTask()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-medium text-white">
-            Run Pipeline
+
+          <!-- Human-in-the-Loop Approval Banner -->
+          <div id="approvalCard" class="hidden rounded-2xl p-5 bg-amber-500/[0.07] border border-amber-500/30">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div class="flex items-start gap-3.5">
+                <div class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                  </svg>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-400">Action Required • Step 9 Gatekeeper</span>
+                  </div>
+                  <h3 id="approvalSummary" class="text-sm font-semibold text-white mt-0.5"></h3>
+                  <p class="text-xs text-zinc-400 mt-0.5">Verify Agent 1–9 outputs below before authorizing Agent 10 final executive synthesis.</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="resolveApproval('rejected')" class="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-rose-500/20 text-zinc-300 hover:text-rose-300 border border-white/10 text-xs font-medium transition cursor-pointer">
+                  Reject
+                </button>
+                <button onclick="resolveApproval('approved')" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-semibold transition cursor-pointer">
+                  Approve & Finalize
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Executive Final Deliverable -->
+          <div id="finalOutputCard" class="hidden panel rounded-2xl p-6 border-emerald-500/30 bg-emerald-500/[0.02]">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Executive Deliverable • Agent 10</h3>
+              </div>
+              <button onclick="copyFinalOutput()" class="text-[11px] text-zinc-400 hover:text-white px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.07] transition">
+                Copy Report
+              </button>
+            </div>
+            <div id="finalOutputText" class="whitespace-pre-wrap text-[13px] text-zinc-200 leading-relaxed bg-[#070709] p-4 rounded-xl border border-white/[0.06]"></div>
+          </div>
+
+          <!-- Agent Execution Logs -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Agent Execution Trace</h3>
+              <span class="text-[11px] text-zinc-500">Auto-syncing every 3s</span>
+            </div>
+            <div id="executionList" class="space-y-3"></div>
+          </div>
+
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Create Mission Modal -->
+  <div id="missionModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-modal w-full max-w-lg rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-4 border-b border-white/[0.08]">
+        <div>
+          <h2 class="text-base font-semibold text-white">Launch New AI Mission</h2>
+          <p class="text-xs text-zinc-400 mt-0.5">Dispatches 10 specialized local agents sequentially.</p>
+        </div>
+        <button onclick="closeModal()" class="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-white/[0.06]">✕</button>
+      </div>
+
+      <form id="taskForm" class="mt-4 space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-zinc-300 mb-1.5">Mission Title</label>
+          <input id="titleInput" type="text" required placeholder="e.g., Craftloop Digital Q4 Client Acquisition Campaign"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#070709] border border-white/10 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-accent transition" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-zinc-300 mb-1.5">Business Context & Deliverables</label>
+          <textarea id="descInput" rows="4" required placeholder="Specify target audience, offer details, tone, and channels (SEO, Reels, Email)..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#070709] border border-white/10 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-accent transition"></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:text-white hover:bg-white/[0.05] transition">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl btn-primary text-xs font-semibold text-white cursor-pointer">
+            Create & Start Pipeline
           </button>
         </div>
-
-        <!-- Human-in-the-Loop Approval Banner -->
-        <div id="approvalCard" class="hidden glass rounded-2xl p-5 border border-amber-500/40 bg-amber-500/5">
-          <div class="flex items-start justify-between gap-4">
-            <div>
-              <span class="text-xs font-semibold uppercase tracking-wider text-amber-400">Human-in-the-Loop Gatekeeper</span>
-              <h3 id="approvalSummary" class="text-base font-medium text-white mt-1"></h3>
-              <p class="text-xs text-gray-400 mt-1">Review Agent 1–9 outputs below before authorizing Agent 10 final executive compilation.</p>
-            </div>
-            <div class="flex gap-2 shrink-0">
-              <button onclick="resolveApproval('approved')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white">Approve & Finalize</button>
-              <button onclick="resolveApproval('rejected')" class="px-4 py-2 rounded-xl bg-rose-600/80 hover:bg-rose-600 text-xs font-semibold text-white">Reject</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Final Deliverable -->
-        <div id="finalOutputCard" class="hidden glass rounded-2xl p-5 border border-emerald-500/30">
-          <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-400 mb-2">Final Executive Report (Agent 10)</h3>
-          <pre id="finalOutputText" class="whitespace-pre-wrap text-sm text-gray-200 leading-relaxed font-sans"></pre>
-        </div>
-
-        <!-- Agent Execution Timeline -->
-        <div class="glass rounded-2xl p-5">
-          <h3 class="text-sm font-semibold uppercase tracking-wider text-[#9F94FF] mb-4">Sequential Agent Trace</h3>
-          <div id="executionList" class="space-y-3"></div>
-        </div>
-      </div>
-    </section>
-  </main>
+      </form>
+    </div>
+  </div>
 
   <script>
     const API = '/api/v1';
+    let allTasks = [];
     let selectedTaskId = null;
     let pendingApprovalId = null;
 
-    const statusColors = {
-      pending: 'bg-gray-500/20 text-gray-300',
-      queued: 'bg-blue-500/20 text-blue-300',
-      running: 'bg-indigo-500/20 text-indigo-300 animate-pulse',
-      awaiting_approval: 'bg-amber-500/20 text-amber-300',
-      approved_to_finalize: 'bg-blue-500/20 text-blue-300 animate-pulse',
-      completed: 'bg-emerald-500/20 text-emerald-300',
-      rejected: 'bg-rose-500/20 text-rose-300',
-      failed: 'bg-rose-500/20 text-rose-300',
+    const statusBadge = {
+      pending: 'bg-zinc-500/15 text-zinc-300 border border-zinc-500/20',
+      queued: 'bg-blue-500/15 text-blue-300 border border-blue-500/20',
+      running: 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 animate-pulse',
+      awaiting_approval: 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
+      approved_to_finalize: 'bg-blue-500/15 text-blue-300 border border-blue-500/30 animate-pulse',
+      completed: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25',
+      rejected: 'bg-rose-500/15 text-rose-300 border border-rose-500/25',
+      failed: 'bg-rose-500/15 text-rose-300 border border-rose-500/25',
     };
 
+    const statusDot = {
+      pending: 'bg-zinc-400',
+      queued: 'bg-blue-400',
+      running: 'bg-indigo-400 animate-ping',
+      awaiting_approval: 'bg-amber-400',
+      approved_to_finalize: 'bg-blue-400',
+      completed: 'bg-emerald-400',
+      rejected: 'bg-rose-400',
+      failed: 'bg-rose-400',
+    };
+
+    function openModal() {
+      document.getElementById('missionModal').classList.remove('hidden');
+      document.getElementById('titleInput').focus();
+    }
+    function closeModal() {
+      document.getElementById('missionModal').classList.add('hidden');
+    }
+
     async function checkHealth() {
+      const pill = document.getElementById('healthPill');
       try {
         const res = await fetch(`${API}/health`);
         const data = await res.json();
-        const badge = document.getElementById('healthBadge');
-        badge.textContent = `API: Online • DB: ${data.services.postgresql}`;
-        badge.className = 'px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30';
+        const ok = data.services.postgresql === 'connected';
+        pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${ok ? 'bg-emerald-400' : 'bg-rose-400'}"></span> ${ok ? 'System Healthy' : 'DB Disconnected'}`;
+        pill.className = `flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-medium ${ok ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300' : 'bg-rose-500/10 border-rose-500/25 text-rose-300'}`;
       } catch {
-        document.getElementById('healthBadge').textContent = 'API Offline';
+        pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span> Offline`;
       }
     }
 
     async function loadTasks() {
-      const res = await fetch(`${API}/tasks`);
-      const tasks = await res.json();
+      const res = await fetch(`${API}/tasks?limit=50`);
+      allTasks = await res.json();
+
+      document.getElementById('statTotal').textContent = allTasks.length;
+      document.getElementById('statRunning').textContent = allTasks.filter(t => ['running', 'queued', 'approved_to_finalize'].includes(t.status)).length;
+      document.getElementById('statApproval').textContent = allTasks.filter(t => t.status === 'awaiting_approval').length;
+      document.getElementById('statCompleted').textContent = allTasks.filter(t => t.status === 'completed').length;
+
+      renderTaskList();
+    }
+
+    function renderTaskList() {
+      const q = document.getElementById('searchInput').value.toLowerCase();
+      const filtered = allTasks.filter(t => t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q));
+      document.getElementById('missionCount').textContent = filtered.length;
+
       const list = document.getElementById('taskList');
-      list.innerHTML = tasks.length ? '' : '<p class="text-xs text-gray-500">No missions yet.</p>';
-      tasks.forEach(t => {
-        const active = t.id === selectedTaskId ? 'border-[#6D5DFC] bg-[#6D5DFC]/10' : 'border-white/5 bg-[#070709]/60 hover:border-white/20';
-        list.innerHTML += `
-          <div onclick="selectTask('${t.id}')" class="p-3 rounded-xl border ${active} cursor-pointer transition">
+      if (!filtered.length) {
+        list.innerHTML = `<p class="text-xs text-zinc-500 px-2 py-6 text-center">No matching missions.</p>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(t => {
+        const isSelected = t.id === selectedTaskId;
+        return `
+          <button onclick="selectTask('${t.id}')"
+            class="w-full text-left p-3 rounded-xl border transition cursor-pointer ${isSelected ? 'bg-[#14141F] border-accent/60 shadow-sm' : 'bg-transparent border-transparent hover:bg-white/[0.03] hover:border-white/[0.06]'}">
             <div class="flex items-center justify-between gap-2">
-              <p class="text-sm font-medium text-gray-100 truncate">${t.title}</p>
-              <span class="text-[10px] px-2 py-0.5 rounded-full ${statusColors[t.status] || statusColors.pending}">${t.status}</span>
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-1.5 h-1.5 rounded-full shrink-0 ${statusDot[t.status] || statusDot.pending}"></span>
+                <span class="text-xs font-medium text-zinc-100 truncate">${t.title}</span>
+              </div>
             </div>
-            <p class="text-xs text-gray-500 truncate mt-1">${t.description}</p>
-          </div>`;
-      });
+            <div class="flex items-center justify-between mt-1.5 pl-3.5">
+              <span class="text-[11px] text-zinc-500 truncate max-w-[165px]">${t.description}</span>
+              <span class="text-[10px] font-mono text-zinc-400">${t.status.replace('_', ' ')}</span>
+            </div>
+          </button>`;
+      }).join('');
     }
 
     async function selectTask(id) {
       selectedTaskId = id;
-      loadTasks();
+      renderTaskList();
+
       const res = await fetch(`${API}/tasks/${id}`);
       const task = await res.json();
 
       document.getElementById('emptyState').classList.add('hidden');
       document.getElementById('detailPanel').classList.remove('hidden');
+
+      document.getElementById('detailId').textContent = `#${task.id.slice(0, 8)}`;
       document.getElementById('detailTitle').textContent = task.title;
       document.getElementById('detailDesc').textContent = task.description;
 
       const badge = document.getElementById('detailStatus');
-      badge.textContent = task.status;
-      badge.className = `text-xs px-2.5 py-1 rounded-full font-medium ${statusColors[task.status] || statusColors.pending}`;
+      badge.textContent = task.status.replaceAll('_', ' ');
+      badge.className = `text-[11px] font-medium px-2.5 py-0.5 rounded-full capitalize ${statusBadge[task.status] || statusBadge.pending}`;
 
+      // Progress Bar (10 steps)
+      const completedSteps = new Set((task.executions || []).filter(e => e.status === 'completed').map(e => e.step_order));
+      const runningSteps = new Set((task.executions || []).filter(e => e.status === 'running').map(e => e.step_order));
+      document.getElementById('progressLabel').textContent = `${completedSteps.size} / 10 Agents`;
+
+      let barHtml = '';
+      for (let i = 1; i <= 10; i++) {
+        let cls = 'bg-white/[0.07]';
+        if (completedSteps.has(i)) cls = 'bg-emerald-400';
+        else if (runningSteps.has(i)) cls = 'bg-accent animate-pulse';
+        else if (i === 10 && task.status === 'awaiting_approval') cls = 'bg-amber-400/60';
+        barHtml += `<div class="h-1.5 rounded-full ${cls} transition-all"></div>`;
+      }
+      document.getElementById('stepBar').innerHTML = barHtml;
+
+      // Approval Card
       const pending = (task.approvals || []).find(a => a.status === 'pending');
       const approvalCard = document.getElementById('approvalCard');
       if (pending) {
@@ -186,6 +423,7 @@
         approvalCard.classList.add('hidden');
       }
 
+      // Final Deliverable
       const finalCard = document.getElementById('finalOutputCard');
       if (task.final_output) {
         document.getElementById('finalOutputText').textContent = task.final_output;
@@ -194,27 +432,44 @@
         finalCard.classList.add('hidden');
       }
 
+      // Execution Timeline
       const execList = document.getElementById('executionList');
       const sorted = (task.executions || []).sort((a, b) => a.step_order - b.step_order);
-      execList.innerHTML = sorted.length ? '' : '<p class="text-xs text-gray-500">Agents queued. Waiting for execution...</p>';
-      sorted.forEach(ex => {
-        const role = ex.output_payload?.role || ex.input_payload?.role || ex.agent_name;
-        const body = ex.output_payload?.response || 'Processing with local Qwen3:1.7b...';
-        execList.innerHTML += `
-          <div class="p-4 rounded-xl bg-[#070709] border border-white/10">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-semibold text-[#3B82F6]">Step ${ex.step_order} • ${role}</span>
-              <span class="text-[11px] px-2 py-0.5 rounded-full ${statusColors[ex.status] || statusColors.pending}">${ex.status}</span>
-            </div>
-            <pre class="whitespace-pre-wrap text-xs text-gray-300 leading-relaxed font-sans">${body}</pre>
+      if (!sorted.length) {
+        execList.innerHTML = `
+          <div class="panel rounded-xl p-8 text-center text-xs text-zinc-500">
+            No agent logs yet. Click <span class="text-zinc-300 font-medium">"Run 10-Agent Pipeline"</span> above to start execution.
           </div>`;
-      });
+      } else {
+        execList.innerHTML = sorted.map(ex => {
+          const role = ex.output_payload?.role || ex.input_payload?.role || ex.agent_name;
+          const body = ex.output_payload?.response || 'Generating response with local Qwen3:1.7b...';
+          return `
+            <div class="panel rounded-xl p-5 hover:border-white/[0.12] transition">
+              <div class="flex items-center justify-between gap-3 mb-3">
+                <div class="flex items-center gap-2.5">
+                  <span class="px-2 py-0.5 rounded-md bg-accent/15 text-[#A79BFF] font-mono text-[11px] font-medium">
+                    0${ex.step_order}`.slice(-2) + `
+                  </span>
+                  <h4 class="text-sm font-semibold text-white">${role}</h4>
+                  <span class="hidden sm:inline text-[11px] font-mono text-zinc-500">${ex.agent_name}</span>
+                </div>
+                <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full capitalize ${statusBadge[ex.status] || statusBadge.pending}">
+                  ${ex.status}
+                </span>
+              </div>
+              <div class="whitespace-pre-wrap text-[13px] text-zinc-300 leading-relaxed bg-[#08080C] p-3.5 rounded-lg border border-white/[0.05]">${body}</div>
+            </div>`;
+        }).join('');
+      }
     }
 
     document.getElementById('taskForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const title = document.getElementById('titleInput').value.trim();
       const description = document.getElementById('descInput').value.trim();
+      closeModal();
+
       const res = await fetch(`${API}/tasks`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -222,14 +477,17 @@
       });
       const task = await res.json();
       await fetch(`${API}/tasks/${task.id}/run`, { method: 'POST' });
+
       document.getElementById('titleInput').value = '';
       document.getElementById('descInput').value = '';
+      await loadTasks();
       await selectTask(task.id);
     });
 
     async function triggerSelectedTask() {
       if (!selectedTaskId) return;
       await fetch(`${API}/tasks/${selectedTaskId}/run`, { method: 'POST' });
+      await loadTasks();
       await selectTask(selectedTaskId);
     }
 
@@ -238,9 +496,15 @@
       await fetch(`${API}/tasks/approvals/${pendingApprovalId}/resolve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ decision, reviewer_notes: `Resolved via Command Center UI: ${decision}` })
+        body: JSON.stringify({ decision, reviewer_notes: `Resolved via Command Center: ${decision}` })
       });
+      await loadTasks();
       await selectTask(selectedTaskId);
+    }
+
+    function copyFinalOutput() {
+      const txt = document.getElementById('finalOutputText').textContent;
+      navigator.clipboard.writeText(txt);
     }
 
     checkHealth();
@@ -248,7 +512,7 @@
     setInterval(() => {
       loadTasks();
       if (selectedTaskId) selectTask(selectedTaskId);
-    }, 3500);
+    }, 3000);
   </script>
 </body>
 </html>
