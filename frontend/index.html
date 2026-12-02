@@ -127,7 +127,11 @@
     </div>
 
     <div class="flex items-center gap-2.5">
-            <button onclick="openAgentStudioModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-300 hover:text-white bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 transition cursor-pointer">
+                  <select id="modelSelect" onchange="switchModel(this.value)" title="Active Local Ollama Model"
+        class="px-2.5 py-1.5 rounded-lg text-xs font-mono text-zinc-200 bg-white/[0.04] border border-white/10 focus:outline-none focus:border-accent cursor-pointer">
+        <option value="qwen3:1.7b">qwen3:1.7b</option>
+      </select>
+      <button onclick="openAgentStudioModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-300 hover:text-white bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 transition cursor-pointer">
         Agent Studio (<span id="activeAgentCount">10</span>)
       </button>
       <button onclick="openScheduleModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-blue-300 hover:text-white bg-electric/15 hover:bg-electric/25 border border-electric/30 transition cursor-pointer">
@@ -204,7 +208,11 @@
             <button onclick="openBrandModal()" class="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 text-xs font-medium text-zinc-200 transition cursor-pointer">
               + Brand Vault
             </button>
-                  <button onclick="openAgentStudioModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-300 hover:text-white bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 transition cursor-pointer">
+                        <select id="modelSelect" onchange="switchModel(this.value)" title="Active Local Ollama Model"
+        class="px-2.5 py-1.5 rounded-lg text-xs font-mono text-zinc-200 bg-white/[0.04] border border-white/10 focus:outline-none focus:border-accent cursor-pointer">
+        <option value="qwen3:1.7b">qwen3:1.7b</option>
+      </select>
+      <button onclick="openAgentStudioModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-300 hover:text-white bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 transition cursor-pointer">
         Agent Studio (<span id="activeAgentCount">10</span>)
       </button>
       <button onclick="openScheduleModal()" class="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 text-xs font-medium text-blue-300 transition cursor-pointer">
@@ -231,6 +239,10 @@
               </div>
 
               <div class="flex items-center gap-2">
+                                <a id="reportBtn" href="#" target="_blank"
+                  class="px-3.5 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-xs font-medium text-indigo-300 transition">
+                  Client Report / PDF
+                </a>
                 <a id="exportBtn" href="#" target="_blank"
                   class="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-zinc-200 transition">
                   Export .MD
@@ -601,7 +613,8 @@
       document.getElementById('detailId').textContent = `#${task.id.slice(0, 8)}`;
       document.getElementById('detailTitle').textContent = task.title;
       document.getElementById('detailDesc').textContent = task.description;
-      document.getElementById('exportBtn').href = `${API}/tasks/${task.id}/export`;
+      document.getElementById('exportBtn').href = `/tasks//export`;
+      document.getElementById('reportBtn').href = `/tasks//report`;
 
       const brandBadge = document.getElementById('detailBrandBadge');
       const brandObj = allBrands.find(b => b.id === task.brand_id);
@@ -774,7 +787,28 @@
 
     function openAgentStudioModal() {
       document.getElementById('agentStudioModal').classList.remove('hidden');
-      loadStudioAgents();
+      async function loadModels() {
+      try {
+        const res = await fetch(`${API}/models`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const sel = document.getElementById('modelSelect');
+        sel.innerHTML = data.available_models.map(m =>
+          `<option value="${m}" ${m === data.active_model ? 'selected' : ''}>${m}</option>`
+        ).join('');
+      } catch {}
+    }
+
+    async function switchModel(model) {
+      await fetch(`${API}/models/select`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model })
+      });
+    }
+
+    loadModels();
+    loadStudioAgents();
     }
     function closeAgentStudioModal() {
       document.getElementById('agentStudioModal').classList.add('hidden');
@@ -848,6 +882,27 @@
       await loadStudioAgents();
     }
 
+    async function loadModels() {
+      try {
+        const res = await fetch(`${API}/models`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const sel = document.getElementById('modelSelect');
+        sel.innerHTML = data.available_models.map(m =>
+          `<option value="${m}" ${m === data.active_model ? 'selected' : ''}>${m}</option>`
+        ).join('');
+      } catch {}
+    }
+
+    async function switchModel(model) {
+      await fetch(`${API}/models/select`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model })
+      });
+    }
+
+    loadModels();
     loadStudioAgents();
     checkHealth();
     loadBrands();
@@ -860,4 +915,5 @@
   </script>
 </body>
 </html>
+
 
