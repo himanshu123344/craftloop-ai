@@ -1,4 +1,5 @@
-﻿import pytest
+﻿import uuid
+import pytest
 from unittest.mock import AsyncMock, patch
 from httpx import ASGITransport, AsyncClient
 from app.main import app
@@ -13,7 +14,7 @@ async def test_brand_memory_web_search_and_export():
         b_res = await client.post(
             "/api/v1/tasks/brands",
             json={
-                "name": "Craftloop Digital Test",
+                "name": f"Craftloop Digital Test {uuid.uuid4().hex[:6]}",
                 "industry": "Web & AI Agency",
                 "target_audience": "Startup founders",
                 "brand_voice": "Sharp and modern",
@@ -50,3 +51,4 @@ async def test_brand_memory_web_search_and_export():
         # 5. Cleanup test task
         del_res = await client.delete(f"/api/v1/tasks/{task_id}")
         assert del_res.status_code == 204
+
