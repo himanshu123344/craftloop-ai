@@ -1,7 +1,18 @@
-﻿venv/
+﻿# Python & Virtual Environment
+venv/
 .venv/
 __pycache__/
-*.pyc
-.env
-*.bak
+*.py[cod]
+*$py.class
 .pytest_cache/
+
+# Secrets & Environment Variables
+.env
+backend/.env
+*.env
+
+# Generated ZIPs & Logs
+*.zip
+*.log
+.DS_Store
+Thumbs.db

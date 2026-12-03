@@ -1,0 +1,160 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Craftloop AI — Visual Architecture Walkthrough</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f8fafc; --surface: #ffffff; --border: #e2e8f0;
+      --text: #0f172a; --muted: #64748b;
+      --emerald: #10b981; --blue: #2563eb; --amber: #d97706;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: 'Plus Jakarta Sans', sans-serif;
+      background: var(--bg); color: var(--text);
+      display: flex; flex-direction: column; min-height: 100vh;
+    }
+    .topbar {
+      background: #fff; border-bottom: 1px solid var(--border);
+      padding: 16px 32px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; }
+    .badge { font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 4px 10px; border-radius: 999px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .stage {
+      flex: 1; max-width: 1040px; width: 100%; margin: 28px auto; padding: 0 24px;
+      display: flex; flex-direction: column; gap: 20px;
+    }
+    .progress-track { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .seg { height: 6px; border-radius: 99px; background: #e2e8f0; transition: background 0.4s; }
+    .seg.active { background: linear-gradient(90deg, var(--emerald), var(--blue)); }
+    .slide-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+      padding: 36px; box-shadow: 0 12px 30px -10px rgba(15,23,42,0.08);
+      min-height: 360px; display: flex; flex-direction: column; justify-content: space-between;
+      animation: fadeIn 0.45s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .step-tag { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; color: var(--emerald); }
+    h1 { margin: 8px 0 12px; font-size: 28px; letter-spacing: -0.02em; }
+    p.sub { margin: 0 0 24px; font-size: 15px; color: var(--muted); max-width: 720px; line-height: 1.6; }
+    .flow-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+    .node {
+      border: 1px solid var(--border); border-radius: 14px; padding: 16px; background: #f8fafc;
+      transition: transform 0.3s, border-color 0.3s;
+    }
+    .node.highlight { border-color: var(--emerald); background: #ecfdf5; transform: translateY(-3px); }
+    .node strong { display: block; font-size: 14px; margin-bottom: 4px; }
+    .node span { font-size: 12.5px; color: var(--muted); }
+    .controls { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+    button {
+      padding: 11px 20px; border-radius: 12px; font-family: inherit; font-weight: 700; font-size: 13px;
+      cursor: pointer; border: 1px solid var(--border); background: #fff; color: var(--text);
+    }
+    button.primary { background: linear-gradient(135deg, var(--emerald), var(--blue)); color: #fff; border: none; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">⚡ Craftloop AI — Autonomous OS Flow</div>
+    <span class="badge" id="timerBadge">Auto-Play: ON</span>
+  </header>
+
+  <main class="stage">
+    <div class="progress-track" id="track"></div>
+    <div class="slide-card" id="slideBox"></div>
+    <div class="controls">
+      <button onclick="prevSlide()">← Previous</button>
+      <button onclick="togglePlay()" id="playBtn">Pause Auto-Play</button>
+      <button class="primary" onclick="nextSlide()">Next Step →</button>
+    </div>
+  </main>
+
+  <script>
+    const slides = [
+      {
+        tag: "STEP 01 • ENTRY & SECURITY",
+        title: "PIN Guard & Brand Memory Injection",
+        sub: "Har API request ke saath X-Agency-Pin header verify hota hai. Mission launch karte hi Brand Vault se client ki audience, voice, aur offerings prompt mein inject ho jaati hain.",
+        nodes: [
+          { t: "1. Agency PIN Lock", d: "401 Guard protects all /api/v1 routes", hi: true },
+          { t: "2. Mission Brief", d: "Saved in PostgreSQL (status: pending)" },
+          { t: "3. Brand Vault Context", d: "Industry, tone & offers auto-attached" }
+        ]
+      },
+      {
+        tag: "STEP 02 • SEQUENTIAL AI PIPELINE",
+        title: "Agents 01 to 08 Execute Step-by-Step",
+        sub: "Har agent pichhle agent ka output padh kar apna specialized deliverable local Ollama LLM par generate karta hai aur PostgreSQL mein trace save karta hai.",
+        nodes: [
+          { t: "01–02 Strategy & Research", d: "Roadmap + audience pain points" },
+          { t: "03–04 SEO & Content", d: "Keywords + pillar content blueprint", hi: true },
+          { t: "05–08 Copy, Social & Funnel", d: "Ads, Reels hooks, emails & CTA audit" }
+        ]
+      },
+      {
+        tag: "STEP 03 • HUMAN-IN-THE-LOOP GATE",
+        title: "Agent 09 Pauses for Your Approval",
+        sub: "QA Gatekeeper poora campaign audit karke mission ko 'awaiting_approval' par rok deta hai taaki bina aapke review ke koi final delivery na ho.",
+        nodes: [
+          { t: "09 • QA Gatekeeper", d: "Checks compliance & brand alignment" },
+          { t: "Dashboard Alert Banner", d: "Highlights pending approval items", hi: true },
+          { t: "Approve & Finalize", d: "One-click human sign-off" }
+        ]
+      },
+      {
+        tag: "STEP 04 • EXECUTIVE REPORT & PDF",
+        title: "Agent 10 Compiles White-Label Dossier",
+        sub: "Approval milte hi Agent 10 saare outputs ko client-ready executive report mein compile karta hai—aapke custom Agency Name aur brand color ke saath.",
+        nodes: [
+          { t: "10 • Executive Compiler", d: "Formats final deliverable" },
+          { t: "White-Label Branding", d: "Custom agency header, accent & footer", hi: true },
+          { t: "PDF & Webhook Export", d: "Print-ready PDF + outbound webhook" }
+        ]
+      },
+      {
+        tag: "STEP 05 • AUTONOMOUS WEB BUILDER AI",
+        title: "Prompt or Live URL → Full Website + .ZIP",
+        sub: "Web Builder AI kisi existing URL ko scrape karke ya naye prompt se Tailwind + Lucide HTML/CSS/JS project banata hai aur .ZIP download deta hai.",
+        nodes: [
+          { t: "Live URL Scraper", d: "Extracts headings, copy & images" },
+          { t: "Generative UI Engine", d: "Builds responsive HTML, CSS & JS", hi: true },
+          { t: "Live Preview + .ZIP", d: "Instant iframe test & 1-click export" }
+        ]
+      }
+    ];
+
+    let idx = 0;
+    let playing = true;
+
+    function render() {
+      document.getElementById('track').innerHTML = slides.map((_, i) =>
+        `<div class="seg ${i <= idx ? 'active' : ''}"></div>`
+      ).join('');
+      const s = slides[idx];
+      document.getElementById('slideBox').innerHTML = `
+        <div>
+          <span class="step-tag">${s.tag}</span>
+          <h1>${s.title}</h1>
+          <p class="sub">${s.sub}</p>
+        </div>
+        <div class="flow-boxes">
+          ${s.nodes.map(n => `<div class="node ${n.hi ? 'highlight' : ''}"><strong>${n.t}</strong><span>${n.d}</span></div>`).join('')}
+        </div>`;
+    }
+
+    function nextSlide() { idx = (idx + 1) % slides.length; render(); }
+    function prevSlide() { idx = (idx - 1 + slides.length) % slides.length; render(); }
+    function togglePlay() {
+      playing = !playing;
+      document.getElementById('playBtn').textContent = playing ? 'Pause Auto-Play' : 'Resume Auto-Play';
+      document.getElementById('timerBadge').textContent = playing ? 'Auto-Play: ON' : 'Auto-Play: PAUSED';
+    }
+
+    render();
+    setInterval(() => { if (playing) nextSlide(); }, 4500);
+  </script>
+</body>
+</html>
