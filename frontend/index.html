@@ -1,761 +1,761 @@
 ﻿<!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Craftloop AI — Autonomous Command Center</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Agent Studio Modal (Phase 7) -->
-  <div id="agentStudioModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-modal w-full max-w-4xl rounded-2xl p-6 shadow-2xl flex flex-col max-h-[88vh]">
-      <div class="flex items-center justify-between pb-4 border-b border-white/[0.08]">
-        <div>
-          <h2 class="text-base font-semibold text-white">Agent Studio • 10-Agent Pipeline Editor</h2>
-          <p class="text-xs text-zinc-400 mt-0.5">Customize system prompts, output token limits, or toggle agents on/off in PostgreSQL.</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <button onclick="resetAllAgents()" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-medium text-rose-300 transition cursor-pointer">
-            Reset Defaults
-          </button>
-          <button onclick="closeAgentStudioModal()" class="text-zinc-400 hover:text-white p-1.5 cursor-pointer">✕</button>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 flex-1 overflow-hidden">
-        <!-- Left Agent List -->
-        <div id="studioAgentList" class="space-y-1.5 overflow-y-auto pr-1 border-r border-white/[0.06]"></div>
-
-        <!-- Right Agent Editor -->
-        <form id="agentStudioForm" class="md:col-span-2 flex flex-col justify-between space-y-3 overflow-y-auto pl-1">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <span id="studioAgentKey" class="text-[11px] font-mono text-indigo-300 bg-indigo-500/15 px-2.5 py-0.5 rounded">01_intent_planner</span>
-              <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
-                <input id="studioIsActive" type="checkbox" checked class="accent-[#6D5DFC] w-3.5 h-3.5" />
-                <span>Agent Enabled</span>
-              </label>
-            </div>
-
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-medium text-zinc-300 mb-1">Role Title</label>
-                <input id="studioRoleTitle" type="text" required
-                  class="w-full px-3 py-2 rounded-xl bg-[#070709] border border-white/10 text-xs text-white focus:outline-none focus:border-accent" />
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-zinc-300 mb-1">Max Output Tokens (<span id="studioTokenVal" class="font-mono text-indigo-300">350</span>)</label>
-                <input id="studioMaxTokens" type="range" min="150" max="1200" step="10" value="350"
-                  oninput="document.getElementById('studioTokenVal').textContent = this.value"
-                  class="w-full accent-[#6D5DFC] mt-2 cursor-pointer" />
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-xs font-medium text-zinc-300 mb-1">System Prompt Instructions</label>
-              <textarea id="studioSystemPrompt" rows="8" required
-                class="w-full px-3.5 py-2.5 rounded-xl bg-[#070709] border border-white/10 text-xs font-mono text-zinc-200 leading-relaxed focus:outline-none focus:border-accent"></textarea>
-            </div>
-          </div>
-
-          <div class="flex items-center justify-between pt-2 border-t border-white/[0.06]">
-            <span id="studioStatusMsg" class="text-xs text-emerald-400"></span>
-            <button type="submit" class="px-5 py-2 rounded-xl btn-primary text-xs font-semibold text-white cursor-pointer">
-              Save Agent Config
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- Phase 10 Telemetry & Analytics Modal -->
-  <div id="analyticsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-modal w-full max-w-2xl rounded-2xl p-6 shadow-2xl space-y-5">
-      <div class="flex items-center justify-between pb-3 border-b border-white/[0.08]">
-        <div>
-          <h2 class="text-base font-semibold text-white">Agency Pipeline Telemetry & Performance</h2>
-          <p class="text-xs text-zinc-400 mt-0.5">Live PostgreSQL execution metrics across your local Ollama 10-agent pipeline.</p>
-        </div>
-        <button onclick="closeAnalyticsModal()" class="text-zinc-400 hover:text-white p-1.5 cursor-pointer">✕</button>
-      </div>
-
-      <div class="grid grid-cols-3 gap-3">
-        <div class="panel rounded-xl p-3.5">
-          <p class="text-[11px] text-zinc-400">Completion Rate</p>
-          <p id="anaRate" class="text-xl font-semibold text-emerald-400 font-mono mt-1">0%</p>
-        </div>
-        <div class="panel rounded-xl p-3.5">
-          <p class="text-[11px] text-zinc-400">Total Agent Executions</p>
-          <p id="anaRuns" class="text-xl font-semibold text-white font-mono mt-1">0</p>
-        </div>
-        <div class="panel rounded-xl p-3.5">
-          <p class="text-[11px] text-zinc-400">Avg Latency / Agent</p>
-          <p id="anaAvgSec" class="text-xl font-semibold text-indigo-300 font-mono mt-1">0.0s</p>
-        </div>
-      </div>
-
-      <div class="space-y-2 max-h-64 overflow-y-auto pr-1" id="anaAgentBars"></div>
-    </div>
-  </div>
-
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
-            mono: ['"JetBrains Mono"', 'monospace'],
-          },
-          colors: {
-            canvas: '#070709',
-            surface: '#0D0D12',
-            elevated: '#13131B',
-            accent: '#6D5DFC',
-            electric: '#3B82F6',
-          }
-        }
-      }
-    }
-  </script>
-  <style>
-    body {
-      background-color: #070709;
-      color: #F4F4F6;
-      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-      -webkit-font-smoothing: antialiased;
-    }
-    .panel { background: #0D0D12; border: 1px solid rgba(255, 255, 255, 0.07); }
-    .glass-modal { background: rgba(13, 13, 18, 0.94); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.1); }
-    .btn-primary {
-      background: linear-gradient(135deg, #6D5DFC 0%, #3B82F6 100%);
-      transition: transform 0.15s ease, box-shadow 0.2s ease;
-    }
-    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 25px -4px rgba(109, 93, 252, 0.45); }
-    ::-webkit-scrollbar { width: 5px; height: 5px; }
-    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 999px; }
-  </style>
+  <title>Craftloop AI – Autonomous OS v1.0</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
 </head>
-<body class="h-screen overflow-hidden flex flex-col select-none">
+<body>
+  <div class="ambient-glow" aria-hidden="true"></div>
 
-  <!-- Top Navigation Bar -->
-  <header class="h-14 shrink-0 bg-[#0A0A0E]/90 backdrop-blur-md border-b border-white/[0.07] px-5 flex items-center justify-between z-20">
-    <div class="flex items-center gap-3.5">
-      <div class="w-8 h-8 rounded-lg btn-primary flex items-center justify-center">
-        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-        </svg>
-      </div>
-      <div class="flex items-center gap-2.5">
-        <span class="font-semibold text-[15px] tracking-tight text-white">Craftloop AI</span>
-        <span class="text-white/20">/</span>
-        <span class="text-xs text-zinc-400 font-medium">Autonomous OS v1.0</span>
-      </div>
-    </div>
+  <div class="app-shell">
+    <!-- Fixed Left Sidebar -->
+    <aside class="sidebar" aria-label="Primary Sidebar">
+      <div class="sidebar-top">
+        <a href="#dashboard" class="brand-lockup" aria-label="Craftloop AI Autonomous OS v1.0">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-title">Craftloop AI</span>
+            <span class="brand-sub">Autonomous OS v1.0</span>
+          </span>
+        </a>
 
-    <div class="flex items-center gap-2.5">
-                  <select id="modelSelect" onchange="switchModel(this.value)" title="Active Local Ollama Model"
-        class="px-2.5 py-1.5 rounded-lg text-xs font-mono text-zinc-200 bg-white/[0.04] border border-white/10 focus:outline-none focus:border-accent cursor-pointer">
-        <option value="qwen3:1.7b">qwen3:1.7b</option>
-      </select>
-            <button onclick="openAnalyticsModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-emerald-300 hover:text-white bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 transition cursor-pointer">
-        Telemetry
-      </button>
-      <button onclick="openAgentStudioModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-300 hover:text-white bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 transition cursor-pointer">
-        Agent Studio (<span id="activeAgentCount">10</span>)
-      </button>
-      <button onclick="openScheduleModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-blue-300 hover:text-white bg-electric/15 hover:bg-electric/25 border border-electric/30 transition cursor-pointer">
-        Autopilot (<span id="schedCount">0</span>)
-      </button>
-      <button onclick="openBrandModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-violet-300 hover:text-white bg-accent/15 hover:bg-accent/25 border border-accent/30 transition cursor-pointer">
-        + Brand Vault (<span id="brandCount">0</span>)
-      </button>
-      <div id="healthPill" class="flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.03] border border-white/[0.07] text-[11px] font-medium text-zinc-400">
-        Connecting...
-      </div>
-      <a href="/docs" target="_blank" class="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-300 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] transition">
-        API Docs ↗
-      </a>
-    </div>
-  </header>
-
-  <!-- Main Shell -->
-  <div class="flex-1 flex overflow-hidden">
-
-    <!-- Sidebar -->
-    <aside class="w-80 shrink-0 bg-[#09090D] border-r border-white/[0.07] flex flex-col">
-      <div class="p-4 border-b border-white/[0.06] space-y-3">
-        <button onclick="openModal()" class="w-full py-2.5 px-4 rounded-xl btn-primary text-xs font-semibold text-white flex items-center justify-center gap-2 cursor-pointer">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+        <a href="#launch-mission" onclick="openModal('missionModal'); return false;" class="btn btn-gradient btn-full">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
           </svg>
-          New AI Mission
-        </button>
+          <span>New AI Mission</span>
+        </a>
 
-        <input id="searchInput" oninput="renderTaskList()" type="text" placeholder="Filter missions..."
-          class="w-full px-3 py-1.5 rounded-lg bg-[#0D0D12] border border-white/[0.07] text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-accent/60 transition" />
+        <nav class="nav-section" aria-label="Workspace">
+          <p class="nav-heading">Workspace</p>
+          <ul class="nav-list">
+            <li>
+              <a href="#dashboard" class="nav-item is-active" aria-current="page">
+                <span class="nav-left">
+                  <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>
+                  <span>Dashboard</span>
+                </span>
+              </a>
+            </li>
+            <li>
+              <a href="#missions-section" class="nav-item">
+                <span class="nav-left">
+                  <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 15"></polyline></svg>
+                  <span>Missions</span>
+                </span>
+                <span class="nav-pill" id="navMissionCount">13</span>
+              </a>
+            </li>
+            <li>
+              <a href="#agent-studio" onclick="openStudioModal(); return false;" class="nav-item">
+                <span class="nav-left">
+                  <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path></svg>
+                  <span>Agent Studio</span>
+                </span>
+                <span class="nav-pill" id="navAgentCount">10</span>
+              </a>
+            </li>
+            <li>
+              <a href="#autopilot" onclick="openScheduleModal(); return false;" class="nav-item">
+                <span class="nav-left">
+                  <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path><polyline points="21 3 21 8 16 8"></polyline></svg>
+                  <span>Autopilot</span>
+                </span>
+                <span class="nav-pill" id="navSchedCount">0</span>
+              </a>
+            </li>
+            <li>
+              <a href="#brand-vault" onclick="openModal('brandModal'); return false;" class="nav-item">
+                <span class="nav-left">
+                  <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
+                  <span>Brand Vault</span>
+                </span>
+                <span class="nav-pill" id="navBrandCount">3</span>
+              </a>
+            </li>
+          </ul>
+        </nav>
+
+        <nav class="nav-section" aria-label="System">
+          <p class="nav-heading">System</p>
+          <ul class="nav-list">
+            <li>
+              <a href="#telemetry" onclick="openTelemetryModal(); return false;" class="nav-item">
+                <span class="nav-left">
+                  <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                  <span>Telemetry</span>
+                </span>
+              </a>
+            </li>
+            <li>
+              <a href="/docs" target="_blank" rel="noopener" class="nav-item">
+                <span class="nav-left">
+                  <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                  <span>API Docs ↗</span>
+                </span>
+              </a>
+            </li>
+          </ul>
+        </nav>
       </div>
 
-      <div class="px-4 py-2.5 flex items-center justify-between text-[11px] font-medium text-zinc-500 uppercase tracking-wider">
-        <span>Mission Feed</span>
-        <span id="missionCount" class="font-mono text-zinc-400">0</span>
-      </div>
+      <div class="sidebar-bottom">
+        <div class="model-card">
+          <label for="modelSelect" class="model-label">AI Model</label>
+          <select id="modelSelect" onchange="switchModel(this.value)" class="model-select" aria-label="Select AI Model">
+            <option value="qwen3:1.7b">qwen3:1.7b</option>
+          </select>
+        </div>
 
-      <div id="taskList" class="flex-1 overflow-y-auto px-3 pb-4 space-y-1.5"></div>
+        <div class="health-pill" id="healthPill" role="status">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span>System Healthy</span>
+        </div>
+      </div>
     </aside>
 
-    <!-- Workspace -->
-    <main class="flex-1 overflow-y-auto bg-canvas">
-      <div class="max-w-5xl mx-auto p-6 lg:p-8 space-y-6">
+    <!-- Main Area with CSS-only :has() Radio Filtering -->
+    <main class="main-area" id="dashboard">
+      <input type="radio" name="mission-filter" id="f-all" class="sr-radio" checked />
+      <input type="radio" name="mission-filter" id="f-pending" class="sr-radio" />
+      <input type="radio" name="mission-filter" id="f-await" class="sr-radio" />
+      <input type="radio" name="mission-filter" id="f-run" class="sr-radio" />
+      <input type="radio" name="mission-filter" id="f-done" class="sr-radio" />
 
-        <!-- KPI Strip -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-          <div class="panel rounded-xl p-4">
-            <p class="text-[11px] font-medium text-zinc-400">Total Missions</p>
-            <p id="statTotal" class="text-2xl font-semibold text-white mt-1 font-mono">0</p>
-          </div>
-          <div class="panel rounded-xl p-4">
-            <p class="text-[11px] font-medium text-zinc-400">Active / Running</p>
-            <p id="statRunning" class="text-2xl font-semibold text-electric mt-1 font-mono">0</p>
-          </div>
-          <div class="panel rounded-xl p-4">
-            <p class="text-[11px] font-medium text-zinc-400">Awaiting Approval</p>
-            <p id="statApproval" class="text-2xl font-semibold text-amber-400 mt-1 font-mono">0</p>
-          </div>
-          <div class="panel rounded-xl p-4">
-            <p class="text-[11px] font-medium text-zinc-400">Completed</p>
-            <p id="statCompleted" class="text-2xl font-semibold text-emerald-400 mt-1 font-mono">0</p>
-          </div>
+      <header class="topbar">
+        <div>
+          <h1 class="page-title">Dashboard</h1>
+          <p class="page-subtitle">Your missions and agents at a glance</p>
         </div>
+        <a href="#launch-mission" onclick="openModal('missionModal'); return false;" class="btn btn-gradient">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          <span>Launch Mission</span>
+        </a>
+      </header>
 
-        <!-- Empty State -->
-        <div id="emptyState" class="panel rounded-2xl p-16 text-center flex flex-col items-center justify-center border-dashed border-white/10">
-          <h2 class="text-base font-semibold text-white">Craftloop Autonomous Operating System Ready</h2>
-          <p class="text-xs text-zinc-400 max-w-md mt-1.5 leading-relaxed">
-            Launch an on-demand 10-agent campaign, save persistent brand memory, or set recurring Autopilot schedules with outbound webhooks.
-          </p>
-          <div class="flex flex-wrap justify-center gap-3 mt-5">
-            <button onclick="openBrandModal()" class="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 text-xs font-medium text-zinc-200 transition cursor-pointer">
-              + Brand Vault
-            </button>
-                        <select id="modelSelect" onchange="switchModel(this.value)" title="Active Local Ollama Model"
-        class="px-2.5 py-1.5 rounded-lg text-xs font-mono text-zinc-200 bg-white/[0.04] border border-white/10 focus:outline-none focus:border-accent cursor-pointer">
-        <option value="qwen3:1.7b">qwen3:1.7b</option>
-      </select>
-            <button onclick="openAnalyticsModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-emerald-300 hover:text-white bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 transition cursor-pointer">
-        Telemetry
-      </button>
-      <button onclick="openAgentStudioModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-300 hover:text-white bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 transition cursor-pointer">
-        Agent Studio (<span id="activeAgentCount">10</span>)
-      </button>
-      <button onclick="openScheduleModal()" class="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 text-xs font-medium text-blue-300 transition cursor-pointer">
-              + Autopilot Cron
-            </button>
-            <button onclick="openModal()" class="px-4 py-2 rounded-xl btn-primary text-xs font-semibold text-white cursor-pointer">
-              + Launch Mission
-            </button>
+      <div class="content-wrap">
+        <!-- Attention Banner -->
+        <section class="attention-banner" id="attentionBanner" aria-label="Pending Approvals Notice">
+          <div class="attention-left">
+            <svg class="attention-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+            <span id="attentionText">5 missions are waiting for your approval. Review them so your agents can continue.</span>
           </div>
-        </div>
+          <label for="f-await" class="btn btn-amber">Review now</label>
+        </section>
 
-        <!-- Detail Panel -->
-        <div id="detailPanel" class="hidden space-y-6 select-text">
-          <div class="panel rounded-2xl p-6">
-            <div class="flex flex-wrap items-start justify-between gap-4">
-              <div class="space-y-1.5 max-w-2xl">
-                <div class="flex items-center gap-2.5">
-                  <span id="detailId" class="text-[11px] font-mono text-zinc-500 bg-white/[0.04] px-2 py-0.5 rounded"></span>
-                  <span id="detailStatus" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full"></span>
-                  <span id="detailBrandBadge" class="hidden text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-accent/15 text-violet-300 border border-accent/30"></span>
+        <!-- Stat Cards (Linked to Filter Radios) -->
+        <section class="stats-grid" aria-label="Mission Statistics">
+          <label for="f-all" class="stat-card stat-total">
+            <span class="stat-label">Total Missions</span>
+            <span class="stat-bottom">
+              <span class="stat-value" id="statTotal">13</span>
+              <span class="stat-hint">Show all →</span>
+            </span>
+          </label>
+
+          <label for="f-run" class="stat-card stat-run">
+            <span class="stat-label">Active / Running</span>
+            <span class="stat-bottom">
+              <span class="stat-value" id="statRunning">0</span>
+              <span class="stat-hint">Filter running →</span>
+            </span>
+          </label>
+
+          <label for="f-await" class="stat-card stat-await">
+            <span class="stat-label">Awaiting Approval</span>
+            <span class="stat-bottom">
+              <span class="stat-value" id="statApproval">5</span>
+              <span class="stat-hint">Review queue →</span>
+            </span>
+          </label>
+
+          <label for="f-done" class="stat-card stat-done">
+            <span class="stat-label">Completed</span>
+            <span class="stat-bottom">
+              <span class="stat-value" id="statCompleted">1</span>
+              <span class="stat-hint">View finished →</span>
+            </span>
+          </label>
+        </section>
+
+        <!-- Quick Actions -->
+        <section aria-label="Quick Actions">
+          <h2 class="section-title">Quick actions</h2>
+          <div class="actions-grid">
+            <a href="#launch-mission" onclick="openModal('missionModal'); return false;" class="action-card">
+              <span class="action-icon icon-indigo" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+              </span>
+              <span>
+                <h3 class="action-title">Launch Mission</h3>
+                <p class="action-desc">Run an on-demand 10-agent campaign</p>
+              </span>
+            </a>
+
+            <a href="#brand-vault" onclick="openModal('brandModal'); return false;" class="action-card">
+              <span class="action-icon icon-violet" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
+              </span>
+              <span>
+                <h3 class="action-title">Add to Brand Vault</h3>
+                <p class="action-desc">Save persistent brand memory</p>
+              </span>
+            </a>
+
+            <a href="#autopilot" onclick="openScheduleModal(); return false;" class="action-card">
+              <span class="action-icon icon-blue" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+              </span>
+              <span>
+                <h3 class="action-title">Autopilot Schedule</h3>
+                <p class="action-desc">Set recurring runs with outbound webhooks</p>
+              </span>
+            </a>
+
+            <a href="#agent-studio" onclick="openStudioModal(); return false;" class="action-card">
+              <span class="action-icon icon-green" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+              </span>
+              <span>
+                <h3 class="action-title">Agent Studio</h3>
+                <p class="action-desc">Manage your 10 agents</p>
+              </span>
+            </a>
+          </div>
+        </section>
+
+        <!-- Missions Panel -->
+        <section class="missions-panel" id="missions-section" aria-label="Missions">
+          <div class="panel-header">
+            <h2 class="section-title" style="margin:0;">Missions</h2>
+            <div class="tab-bar" role="tablist" aria-label="Filter missions by status">
+              <label for="f-all" class="tab-label">All</label>
+              <label for="f-pending" class="tab-label">Pending</label>
+              <label for="f-await" class="tab-label">Awaiting approval</label>
+              <label for="f-run" class="tab-label">Running</label>
+              <label for="f-done" class="tab-label">Completed</label>
+            </div>
+          </div>
+
+          <div class="empty-running is-empty" id="emptyRunningBox">
+            <p style="margin:0;">No running missions right now. Launch a mission and your agents will start working on it.</p>
+            <a href="#launch-mission" onclick="openModal('missionModal'); return false;" class="btn btn-gradient">Launch Mission</a>
+          </div>
+
+          <ul class="mission-list" id="missionList">
+            <li class="mission-row" data-status="pending">
+              <div class="mission-info">
+                <span class="status-dot dot-pending" aria-hidden="true"></span>
+                <div class="mission-text">
+                  <h3 class="mission-title">Launch SEO &amp; Social Campaign</h3>
+                  <p class="mission-desc">Research keywords, draft blog outline, and generate short-form social hooks.</p>
                 </div>
-                <h1 id="detailTitle" class="text-xl font-semibold tracking-tight text-white"></h1>
-                <p id="detailDesc" class="text-xs text-zinc-400 leading-relaxed"></p>
               </div>
+              <div class="mission-actions">
+                <span class="status-badge badge-pending">pending</span>
+                <a href="#launch-mission" onclick="openModal('missionModal'); return false;" class="btn btn-ghost">Open</a>
+              </div>
+            </li>
+            <li class="mission-row" data-status="pending">
+              <div class="mission-info">
+                <span class="status-dot dot-pending" aria-hidden="true"></span>
+                <div class="mission-text">
+                  <h3 class="mission-title">Launch SEO &amp; Social Campaign</h3>
+                  <p class="mission-desc">Research keywords, draft blog outline, and generate short-form social hooks.</p>
+                </div>
+              </div>
+              <div class="mission-actions">
+                <span class="status-badge badge-pending">pending</span>
+                <a href="#launch-mission" onclick="openModal('missionModal'); return false;" class="btn btn-ghost">Open</a>
+              </div>
+            </li>
+            <li class="mission-row" data-status="pending">
+              <div class="mission-info">
+                <span class="status-dot dot-pending" aria-hidden="true"></span>
+                <div class="mission-text">
+                  <h3 class="mission-title">Launch SEO &amp; Social Campaign</h3>
+                  <p class="mission-desc">Research keywords, draft blog outline, and generate short-form social hooks.</p>
+                </div>
+              </div>
+              <div class="mission-actions">
+                <span class="status-badge badge-pending">pending</span>
+                <a href="#launch-mission" onclick="openModal('missionModal'); return false;" class="btn btn-ghost">Open</a>
+              </div>
+            </li>
+            <li class="mission-row" data-status="awaiting_approval">
+              <div class="mission-info">
+                <span class="status-dot dot-await" aria-hidden="true"></span>
+                <div class="mission-text">
+                  <h3 class="mission-title">Craftloop Agency Launch</h3>
+                  <p class="mission-desc">Create full digital marketing and outbound acquisition campaign deliverables.</p>
+                </div>
+              </div>
+              <div class="mission-actions">
+                <span class="status-badge badge-await">awaiting_approval</span>
+                <a href="#review" onclick="openModal('missionModal'); return false;" class="btn btn-amber">Review</a>
+              </div>
+            </li>
+            <li class="mission-row" data-status="awaiting_approval">
+              <div class="mission-info">
+                <span class="status-dot dot-await" aria-hidden="true"></span>
+                <div class="mission-text">
+                  <h3 class="mission-title">Craftloop Agency Launch</h3>
+                  <p class="mission-desc">Create full digital marketing and outbound acquisition campaign deliverables.</p>
+                </div>
+              </div>
+              <div class="mission-actions">
+                <span class="status-badge badge-await">awaiting_approval</span>
+                <a href="#review" onclick="openModal('missionModal'); return false;" class="btn btn-amber">Review</a>
+              </div>
+            </li>
+            <li class="mission-row" data-status="awaiting_approval">
+              <div class="mission-info">
+                <span class="status-dot dot-await" aria-hidden="true"></span>
+                <div class="mission-text">
+                  <h3 class="mission-title">Craftloop Agency Launch</h3>
+                  <p class="mission-desc">Create full digital marketing and outbound acquisition campaign deliverables.</p>
+                </div>
+              </div>
+              <div class="mission-actions">
+                <span class="status-badge badge-await">awaiting_approval</span>
+                <a href="#review" onclick="openModal('missionModal'); return false;" class="btn btn-amber">Review</a>
+              </div>
+            </li>
+            <li class="mission-row" data-status="completed">
+              <div class="mission-info">
+                <span class="status-dot dot-done" aria-hidden="true"></span>
+                <div class="mission-text">
+                  <h3 class="mission-title">Craftloop Q4 Website &amp; AI Automation</h3>
+                  <p class="mission-desc">End-to-end positioning, landing page copy, email sequence, and executive report.</p>
+                </div>
+              </div>
+              <div class="mission-actions">
+                <span class="status-badge badge-done">completed</span>
+                <a href="#view" onclick="openModal('missionModal'); return false;" class="btn btn-ghost">View</a>
+              </div>
+            </li>
+          </ul>
 
-              <div class="flex items-center gap-2">
-                                <a id="reportBtn" href="#" target="_blank"
-                  class="px-3.5 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-xs font-medium text-indigo-300 transition">
-                  Client Report / PDF
-                </a>
-                <a id="exportBtn" href="#" target="_blank"
-                  class="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-zinc-200 transition">
-                  Export .MD
-                </a>
-                <button onclick="deleteSelectedTask()"
-                  class="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-rose-500/20 border border-white/10 text-xs font-medium text-zinc-400 hover:text-rose-300 transition cursor-pointer">
-                  Delete
-                </button>
-                <button onclick="triggerSelectedTask()"
-                  class="px-4 py-2 rounded-xl btn-primary text-xs font-semibold text-white cursor-pointer">
-                  Run / Resume
-                </button>
-              </div>
-            </div>
-
-            <div class="mt-6 pt-5 border-t border-white/[0.06]">
-              <div class="flex items-center justify-between text-[11px] text-zinc-400 mb-2">
-                <span>Sequential Pipeline Progress</span>
-                <span id="progressLabel" class="font-mono text-zinc-300">0 / 10 Agents</span>
-              </div>
-              <div class="grid grid-cols-10 gap-1.5" id="stepBar"></div>
-            </div>
+          <div class="panel-footer">
+            <span id="footerSummary">Showing 7 of 13 missions · <label for="f-all" style="color:var(--indigo);cursor:pointer;">View all</label></span>
           </div>
-
-          <!-- Approval Gate -->
-          <div id="approvalCard" class="hidden rounded-2xl p-5 bg-amber-500/[0.07] border border-amber-500/30">
-            <div class="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-400">Human-in-the-Loop Gatekeeper • Step 9</span>
-                <h3 id="approvalSummary" class="text-sm font-semibold text-white mt-0.5"></h3>
-                <p class="text-xs text-zinc-400 mt-0.5">Verify outputs below before authorizing Agent 10 final executive compilation.</p>
-              </div>
-              <div class="flex items-center gap-2">
-                <button onclick="resolveApproval('rejected')" class="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-rose-500/20 text-zinc-300 hover:text-rose-300 border border-white/10 text-xs font-medium cursor-pointer">
-                  Reject
-                </button>
-                <button onclick="resolveApproval('approved')" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-semibold cursor-pointer">
-                  Approve & Finalize
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Executive Deliverable -->
-          <div id="finalOutputCard" class="hidden panel rounded-2xl p-6 border-emerald-500/30 bg-emerald-500/[0.02]">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Executive Deliverable • Agent 10</h3>
-              <button onclick="copyFinalOutput()" class="text-[11px] text-zinc-400 hover:text-white px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.07]">
-                Copy Text
-              </button>
-            </div>
-            <div id="finalOutputText" class="whitespace-pre-wrap text-[13px] text-zinc-200 leading-relaxed bg-[#070709] p-4 rounded-xl border border-white/[0.06]"></div>
-          </div>
-
-          <!-- Agent Logs -->
-          <div class="space-y-3">
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Agent Execution Trace & Telemetry</h3>
-            <div id="executionList" class="space-y-3"></div>
-          </div>
-        </div>
+        </section>
       </div>
     </main>
   </div>
 
-  <!-- Launch Mission Modal -->
-  <div id="missionModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-modal w-full max-w-lg rounded-2xl p-6 shadow-2xl">
-      <div class="flex items-center justify-between pb-4 border-b border-white/[0.08]">
+  <!-- Mission Detail & Execution Drawer Modal -->
+  <div id="detailModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
         <div>
-          <h2 class="text-base font-semibold text-white">Launch New AI Mission</h2>
-          <p class="text-xs text-zinc-400 mt-0.5">Dispatches 10 local agents with Brand Memory + Live Web Search.</p>
+          <h2 id="dTitle" style="margin:0;font-size:17px;">Mission Inspector</h2>
+          <p id="dDesc" style="margin:4px 0 0;font-size:12px;color:var(--text-muted);"></p>
         </div>
-        <button onclick="closeModal()" class="text-zinc-400 hover:text-white p-1.5">✕</button>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <a id="dReportBtn" href="#" target="_blank" class="btn btn-ghost">Client Report / PDF</a>
+          <a id="dExportBtn" href="#" target="_blank" class="btn btn-ghost">Export .MD</a>
+          <button type="button" onclick="triggerRunSelected()" class="btn btn-gradient" style="min-height:36px;">Run / Resume</button>
+          <button type="button" onclick="closeModal('detailModal')" class="btn btn-ghost">Close</button>
+        </div>
       </div>
 
-      <form id="taskForm" class="mt-4 space-y-3.5">
+      <div id="dApprovalBox" class="attention-banner hidden" style="margin-bottom:14px;">
+        <div class="attention-left">
+          <span id="dApprovalText">Human-in-the-Loop Gatekeeper: Ready for sign-off.</span>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" onclick="resolveMissionApproval('rejected')" class="btn btn-ghost">Reject</button>
+          <button type="button" onclick="resolveMissionApproval('approved')" class="btn btn-gradient" style="min-height:36px;">Approve &amp; Finalize</button>
+        </div>
+      </div>
+
+      <div id="dFinalBox" class="trace-card hidden" style="border-color:rgba(52,211,153,0.35);">
+        <strong style="color:var(--green);font-size:12px;">EXECUTIVE DELIVERABLE • AGENT 10</strong>
+        <pre id="dFinalText" class="trace-pre"></pre>
+      </div>
+
+      <div id="dExecList"></div>
+    </div>
+  </div>
+
+  <!-- Launch Mission Modal -->
+  <div id="missionModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 style="margin:0;font-size:16px;">Launch New AI Mission</h2>
+        <button type="button" onclick="closeModal('missionModal')" class="btn btn-ghost">Close</button>
+      </div>
+      <form id="taskForm" class="form-grid">
         <div>
-          <label class="block text-xs font-medium text-zinc-300 mb-1">Brand Memory Profile (Optional)</label>
-          <select id="brandSelect" class="w-full px-3.5 py-2 rounded-xl bg-[#070709] border border-white/10 text-xs text-white focus:outline-none focus:border-accent">
-            <option value="">-- No Brand Profile (General Mode) --</option>
-          </select>
+          <label class="field-label" for="brandSelect">Brand Memory Profile (Optional)</label>
+          <select id="brandSelect" class="field-input"><option value="">-- General Mode --</option></select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-zinc-300 mb-1">Mission Title</label>
-          <input id="titleInput" type="text" required placeholder="e.g., Craftloop Digital Q4 Lead Generation Campaign"
-            class="w-full px-3.5 py-2 rounded-xl bg-[#070709] border border-white/10 text-xs text-white focus:outline-none focus:border-accent" />
+          <label class="field-label" for="titleInput">Mission Title</label>
+          <input id="titleInput" class="field-input" required placeholder="e.g., Craftloop Q4 Website & AI Automation" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-zinc-300 mb-1">Objective & Deliverables</label>
-          <textarea id="descInput" rows="3" required placeholder="Describe campaign goals, target offer, and channels..."
-            class="w-full px-3.5 py-2 rounded-xl bg-[#070709] border border-white/10 text-xs text-white focus:outline-none focus:border-accent"></textarea>
+          <label class="field-label" for="descInput">Objective &amp; Deliverables</label>
+          <textarea id="descInput" rows="3" class="field-input" required placeholder="Describe campaign goals and deliverables..."></textarea>
         </div>
         <div>
-          <label class="block text-xs font-medium text-zinc-300 mb-1">Completion Webhook URL (Optional — Slack / n8n / Make)</label>
-          <input id="webhookInput" type="url" placeholder="https://hooks.slack.com/services/..."
-            class="w-full px-3.5 py-2 rounded-xl bg-[#070709] border border-white/10 text-xs text-white focus:outline-none focus:border-accent" />
+          <label class="field-label" for="webhookInput">Webhook URL (Optional)</label>
+          <input id="webhookInput" class="field-input" placeholder="https://hooks.slack.com/..." />
         </div>
-        <div class="flex justify-end gap-2.5 pt-2">
-          <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-zinc-400">Cancel</button>
-          <button type="submit" class="px-5 py-2 rounded-xl btn-primary text-xs font-semibold text-white cursor-pointer">Create & Start Pipeline</button>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+          <button type="button" onclick="closeModal('missionModal')" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-gradient">Create &amp; Start Pipeline</button>
         </div>
       </form>
     </div>
   </div>
 
   <!-- Brand Vault Modal -->
-  <div id="brandModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-modal w-full max-w-lg rounded-2xl p-6 shadow-2xl">
-      <div class="flex items-center justify-between pb-4 border-b border-white/[0.08]">
-        <div>
-          <h2 class="text-base font-semibold text-white">Brand Memory Vault</h2>
-          <p class="text-xs text-zinc-400 mt-0.5">Store persistent brand identity for all 10 agents.</p>
-        </div>
-        <button onclick="closeBrandModal()" class="text-zinc-400 hover:text-white p-1.5">✕</button>
+  <div id="brandModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 style="margin:0;font-size:16px;">Add to Brand Vault</h2>
+        <button type="button" onclick="closeModal('brandModal')" class="btn btn-ghost">Close</button>
       </div>
-
-      <form id="brandForm" class="mt-4 space-y-3.5">
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-zinc-300 mb-1">Brand Name</label>
-            <input id="bName" type="text" required placeholder="Craftloop Digital"
-              class="w-full px-3 py-2 rounded-xl bg-[#070709] border border-white/10 text-xs text-white focus:outline-none focus:border-accent" />
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-zinc-300 mb-1">Industry</label>
-            <input id="bIndustry" type="text" required placeholder="Web & AI Agency"
-              class="w-full px-3 py-2 rounded-xl bg-[#070709] border border-white/10 text-xs text-white focus:outline-none focus:border-accent" />
-          </div>
+      <form id="brandForm" class="form-grid">
+        <div>
+          <label class="field-label" for="bName">Brand Name</label>
+          <input id="bName" class="field-input" required placeholder="Craftloop Digital" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-zinc-300 mb-1">Target Audience</label>
-          <input id="bAudience" type="text" required placeholder="Founders, D2C brands, and B2B SaaS startups"
-            class="w-full px-3 py-2 rounded-xl bg-[#070709] border border-white/10 text-xs text-white focus:outline-none focus:border-accent" />
+          <label class="field-label" for="bIndustry">Industry</label>
+          <input id="bIndustry" class="field-input" required placeholder="Web & AI Agency" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-zinc-300 mb-1">Brand Voice</label>
-          <input id="bVoice" type="text" value="Bold, authoritative, high-converting, zero fluff"
-            class="w-full px-3 py-2 rounded-xl bg-[#070709] border border-white/10 text-xs text-white focus:outline-none focus:border-accent" />
+          <label class="field-label" for="bAudience">Target Audience</label>
+          <input id="bAudience" class="field-input" required placeholder="Founders and B2B SaaS startups" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-zinc-300 mb-1">Core Offerings</label>
-          <textarea id="bOfferings" rows="2" required placeholder="Custom dark-mode websites, SEO automation, high-converting Reels funnels"
-            class="w-full px-3 py-2 rounded-xl bg-[#070709] border border-white/10 text-xs text-white focus:outline-none focus:border-accent"></textarea>
+          <label class="field-label" for="bVoice">Brand Voice</label>
+          <input id="bVoice" class="field-input" value="Bold, authoritative, high-converting" />
         </div>
-        <div class="flex justify-end gap-2.5 pt-2">
-          <button type="button" onclick="closeBrandModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-zinc-400">Cancel</button>
-          <button type="submit" class="px-5 py-2 rounded-xl btn-primary text-xs font-semibold text-white cursor-pointer">Save Brand Memory</button>
+        <div>
+          <label class="field-label" for="bOfferings">Core Offerings</label>
+          <textarea id="bOfferings" rows="2" class="field-input" required placeholder="Websites, AI agents, SEO automation"></textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+          <button type="button" onclick="closeModal('brandModal')" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-gradient">Save Brand Memory</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Autopilot Schedules Modal -->
-  <div id="scheduleModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-modal w-full max-w-xl rounded-2xl p-6 shadow-2xl space-y-5">
-      <div class="flex items-center justify-between pb-3 border-b border-white/[0.08]">
-        <div>
-          <h2 class="text-base font-semibold text-white">Autonomous Autopilot Schedules</h2>
-          <p class="text-xs text-zinc-400 mt-0.5">Recurring 10-agent missions executed automatically in the background.</p>
-        </div>
-        <button onclick="closeScheduleModal()" class="text-zinc-400 hover:text-white p-1.5">✕</button>
+  <!-- Autopilot Modal -->
+  <div id="scheduleModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 style="margin:0;font-size:16px;">Autopilot Schedule</h2>
+        <button type="button" onclick="closeModal('scheduleModal')" class="btn btn-ghost">Close</button>
       </div>
-
-      <form id="scheduleForm" class="space-y-3">
-        <div class="grid grid-cols-3 gap-2.5">
-          <input id="sTitle" type="text" required placeholder="Weekly SEO & Reels Sprint"
-            class="col-span-2 px-3 py-2 rounded-xl bg-[#070709] border border-white/10 text-xs text-white focus:outline-none focus:border-accent" />
-          <select id="sInterval" class="px-3 py-2 rounded-xl bg-[#070709] border border-white/10 text-xs text-white focus:outline-none focus:border-accent">
+      <form id="scheduleForm" class="form-grid">
+        <div>
+          <label class="field-label" for="sTitle">Schedule Title</label>
+          <input id="sTitle" class="field-input" required placeholder="Weekly SEO & Reels Sprint" />
+        </div>
+        <div>
+          <label class="field-label" for="sInterval">Interval</label>
+          <select id="sInterval" class="field-input">
             <option value="24">Every 24 Hours</option>
             <option value="168">Every 7 Days</option>
             <option value="1">Every 1 Hour</option>
           </select>
         </div>
-        <textarea id="sDesc" rows="2" required placeholder="Recurring brief for the 10-agent pipeline..."
-          class="w-full px-3 py-2 rounded-xl bg-[#070709] border border-white/10 text-xs text-white focus:outline-none focus:border-accent"></textarea>
-        <div class="flex justify-end">
-          <button type="submit" class="px-4 py-2 rounded-xl btn-primary text-xs font-semibold text-white cursor-pointer">+ Add Autopilot Schedule</button>
+        <div>
+          <label class="field-label" for="sDesc">Brief</label>
+          <textarea id="sDesc" rows="2" class="field-input" required></textarea>
         </div>
+        <button type="submit" class="btn btn-gradient">Add Schedule</button>
       </form>
-
-      <div id="scheduleList" class="space-y-2 max-h-48 overflow-y-auto pt-2 border-t border-white/[0.06]"></div>
+      <div id="scheduleList" style="margin-top:14px;"></div>
     </div>
   </div>
 
-  <!-- Agent Studio Modal (Phase 7) -->
-  <div id="agentStudioModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-modal w-full max-w-4xl rounded-2xl p-6 shadow-2xl flex flex-col max-h-[88vh]">
-      <div class="flex items-center justify-between pb-4 border-b border-white/[0.08]">
-        <div>
-          <h2 class="text-base font-semibold text-white">Agent Studio • 10-Agent Pipeline Editor</h2>
-          <p class="text-xs text-zinc-400 mt-0.5">Customize system prompts, output token limits, or toggle agents on/off in PostgreSQL.</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <button onclick="resetAllAgents()" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-medium text-rose-300 transition cursor-pointer">
-            Reset Defaults
-          </button>
-          <button onclick="closeAgentStudioModal()" class="text-zinc-400 hover:text-white p-1.5 cursor-pointer">✕</button>
+  <!-- Agent Studio Modal -->
+  <div id="studioModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2 style="margin:0;font-size:16px;">Agent Studio • 10 Agents</h2>
+        <div style="display:flex;gap:8px;">
+          <button type="button" onclick="resetStudioAgents()" class="btn btn-amber">Reset Defaults</button>
+          <button type="button" onclick="closeModal('studioModal')" class="btn btn-ghost">Close</button>
         </div>
       </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 flex-1 overflow-hidden">
-        <!-- Left Agent List -->
-        <div id="studioAgentList" class="space-y-1.5 overflow-y-auto pr-1 border-r border-white/[0.06]"></div>
-
-        <!-- Right Agent Editor -->
-        <form id="agentStudioForm" class="md:col-span-2 flex flex-col justify-between space-y-3 overflow-y-auto pl-1">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <span id="studioAgentKey" class="text-[11px] font-mono text-indigo-300 bg-indigo-500/15 px-2.5 py-0.5 rounded">01_intent_planner</span>
-              <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
-                <input id="studioIsActive" type="checkbox" checked class="accent-[#6D5DFC] w-3.5 h-3.5" />
-                <span>Agent Enabled</span>
-              </label>
-            </div>
-
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-medium text-zinc-300 mb-1">Role Title</label>
-                <input id="studioRoleTitle" type="text" required
-                  class="w-full px-3 py-2 rounded-xl bg-[#070709] border border-white/10 text-xs text-white focus:outline-none focus:border-accent" />
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-zinc-300 mb-1">Max Output Tokens (<span id="studioTokenVal" class="font-mono text-indigo-300">350</span>)</label>
-                <input id="studioMaxTokens" type="range" min="150" max="1200" step="10" value="350"
-                  oninput="document.getElementById('studioTokenVal').textContent = this.value"
-                  class="w-full accent-[#6D5DFC] mt-2 cursor-pointer" />
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-xs font-medium text-zinc-300 mb-1">System Prompt Instructions</label>
-              <textarea id="studioSystemPrompt" rows="8" required
-                class="w-full px-3.5 py-2.5 rounded-xl bg-[#070709] border border-white/10 text-xs font-mono text-zinc-200 leading-relaxed focus:outline-none focus:border-accent"></textarea>
-            </div>
+      <div style="display:grid;grid-template-columns:240px 1fr;gap:16px;">
+        <div id="studioList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        <form id="studioForm" class="form-grid">
+          <div>
+            <label class="field-label" for="stRole">Role Title</label>
+            <input id="stRole" class="field-input" required />
           </div>
-
-          <div class="flex items-center justify-between pt-2 border-t border-white/[0.06]">
-            <span id="studioStatusMsg" class="text-xs text-emerald-400"></span>
-            <button type="submit" class="px-5 py-2 rounded-xl btn-primary text-xs font-semibold text-white cursor-pointer">
-              Save Agent Config
-            </button>
+          <div>
+            <label class="field-label" for="stTokens">Max Tokens (<span id="stTokVal">350</span>)</label>
+            <input id="stTokens" type="range" min="150" max="1200" step="10" value="350" oninput="document.getElementById('stTokVal').textContent=this.value" style="width:100%;" />
           </div>
+          <div>
+            <label class="field-label" for="stPrompt">System Prompt</label>
+            <textarea id="stPrompt" rows="7" class="field-input mono" required></textarea>
+          </div>
+          <label style="font-size:12px;display:flex;align-items:center;gap:8px;">
+            <input id="stActive" type="checkbox" checked /> Agent Enabled
+          </label>
+          <button type="submit" class="btn btn-gradient">Save Agent Config</button>
         </form>
       </div>
     </div>
   </div>
 
-  <!-- Phase 10 Telemetry & Analytics Modal -->
-  <div id="analyticsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-modal w-full max-w-2xl rounded-2xl p-6 shadow-2xl space-y-5">
-      <div class="flex items-center justify-between pb-3 border-b border-white/[0.08]">
-        <div>
-          <h2 class="text-base font-semibold text-white">Agency Pipeline Telemetry & Performance</h2>
-          <p class="text-xs text-zinc-400 mt-0.5">Live PostgreSQL execution metrics across your local Ollama 10-agent pipeline.</p>
-        </div>
-        <button onclick="closeAnalyticsModal()" class="text-zinc-400 hover:text-white p-1.5 cursor-pointer">✕</button>
+  <!-- Telemetry Modal -->
+  <div id="telemetryModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 style="margin:0;font-size:16px;">Pipeline Telemetry</h2>
+        <button type="button" onclick="closeModal('telemetryModal')" class="btn btn-ghost">Close</button>
       </div>
-
-      <div class="grid grid-cols-3 gap-3">
-        <div class="panel rounded-xl p-3.5">
-          <p class="text-[11px] text-zinc-400">Completion Rate</p>
-          <p id="anaRate" class="text-xl font-semibold text-emerald-400 font-mono mt-1">0%</p>
-        </div>
-        <div class="panel rounded-xl p-3.5">
-          <p class="text-[11px] text-zinc-400">Total Agent Executions</p>
-          <p id="anaRuns" class="text-xl font-semibold text-white font-mono mt-1">0</p>
-        </div>
-        <div class="panel rounded-xl p-3.5">
-          <p class="text-[11px] text-zinc-400">Avg Latency / Agent</p>
-          <p id="anaAvgSec" class="text-xl font-semibold text-indigo-300 font-mono mt-1">0.0s</p>
-        </div>
-      </div>
-
-      <div class="space-y-2 max-h-64 overflow-y-auto pr-1" id="anaAgentBars"></div>
+      <div id="telemetryBody" style="font-size:13px;color:var(--text-muted);">Loading metrics...</div>
     </div>
   </div>
 
   <script>
     const API = '/api/v1';
-    let allTasks = [];
-    let allBrands = [];
-    let selectedTaskId = null;
-    let pendingApprovalId = null;
+    let tasksCache = [];
+    let selectedId = null;
+    let pendingAppId = null;
+    let studioCache = [];
+    let activeStudioKey = null;
 
-    const statusBadge = {
-      pending: 'bg-zinc-500/15 text-zinc-300 border border-zinc-500/20',
-      queued: 'bg-blue-500/15 text-blue-300 border border-blue-500/20',
-      running: 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 animate-pulse',
-      awaiting_approval: 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
-      approved_to_finalize: 'bg-blue-500/15 text-blue-300 border border-blue-500/30 animate-pulse',
-      completed: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25',
-      rejected: 'bg-rose-500/15 text-rose-300 border border-rose-500/25',
-      failed: 'bg-rose-500/15 text-rose-300 border border-rose-500/25',
-    };
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
-    const statusDot = {
-      pending: 'bg-zinc-400',
-      queued: 'bg-blue-400',
-      running: 'bg-indigo-400 animate-ping',
-      awaiting_approval: 'bg-amber-400',
-      approved_to_finalize: 'bg-blue-400',
-      completed: 'bg-emerald-400',
-      rejected: 'bg-rose-400',
-      failed: 'bg-rose-400',
-    };
-
-    function openModal() { document.getElementById('missionModal').classList.remove('hidden'); }
-    function closeModal() { document.getElementById('missionModal').classList.add('hidden'); }
-    function openBrandModal() { document.getElementById('brandModal').classList.remove('hidden'); }
-    function closeBrandModal() { document.getElementById('brandModal').classList.add('hidden'); }
-    function openScheduleModal() { document.getElementById('scheduleModal').classList.remove('hidden'); loadSchedules(); }
-    function closeScheduleModal() { document.getElementById('scheduleModal').classList.add('hidden'); }
-
-    async function checkHealth() {
-      const pill = document.getElementById('healthPill');
+    async function syncAll() {
       try {
-        const res = await fetch(`${API}/health`);
-        const data = await res.json();
-        const ok = data.services.postgresql === 'connected';
-        pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${ok ? 'bg-emerald-400' : 'bg-rose-400'}"></span> ${ok ? 'System Healthy' : 'DB Disconnected'}`;
-        pill.className = `flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-medium ${ok ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300' : 'bg-rose-500/10 border-rose-500/25 text-rose-300'}`;
-      } catch { pill.textContent = 'Offline'; }
+        const [tRes, bRes, sRes, aRes, mRes] = await Promise.all([
+          fetch(`${API}/tasks?limit=50`),
+          fetch(`${API}/tasks/brands`),
+          fetch(`${API}/tasks/schedules`),
+          fetch(`${API}/agents`),
+          fetch(`${API}/models`),
+        ]);
+        if (tRes.ok) {
+          tasksCache = await tRes.json();
+          if (tasksCache.length) renderLiveMissions(tasksCache);
+        }
+        if (bRes.ok) {
+          const brands = await bRes.json();
+          document.getElementById('navBrandCount').textContent = brands.length;
+          document.getElementById('brandSelect').innerHTML = '<option value="">-- General Mode --</option>' +
+            brands.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+        }
+        if (sRes.ok) {
+          const scheds = await sRes.json();
+          document.getElementById('navSchedCount').textContent = scheds.length;
+        }
+        if (aRes.ok) {
+          studioCache = await aRes.json();
+          document.getElementById('navAgentCount').textContent = studioCache.filter(a => a.is_active).length;
+        }
+        if (mRes.ok) {
+          const m = await mRes.json();
+          document.getElementById('modelSelect').innerHTML = m.available_models.map(x =>
+            `<option value="${x}" ${x === m.active_model ? 'selected' : ''}>${x}</option>`
+          ).join('');
+        }
+      } catch {}
     }
 
-    async function loadBrands() {
-      const res = await fetch(`${API}/tasks/brands`);
-      allBrands = await res.json();
-      document.getElementById('brandCount').textContent = allBrands.length;
-      const sel = document.getElementById('brandSelect');
-      sel.innerHTML = '<option value="">-- No Brand Profile (General Mode) --</option>' +
-        allBrands.map(b => `<option value="${b.id}">${b.name} (${b.industry})</option>`).join('');
-    }
+    function renderLiveMissions(items) {
+      const total = items.length;
+      const run = items.filter(t => ['running', 'queued', 'approved_to_finalize'].includes(t.status)).length;
+      const awaitCount = items.filter(t => t.status === 'awaiting_approval').length;
+      const done = items.filter(t => t.status === 'completed').length;
 
-    async function loadSchedules() {
-      const res = await fetch(`${API}/tasks/schedules`);
-      const items = await res.json();
-      document.getElementById('schedCount').textContent = items.length;
-      const list = document.getElementById('scheduleList');
-      if (!items.length) {
-        list.innerHTML = '<p class="text-xs text-zinc-500 text-center py-3">No autopilot schedules active.</p>';
-        return;
-      }
-      list.innerHTML = items.map(s => `
-        <div class="flex items-center justify-between p-3 rounded-xl bg-[#070709] border border-white/[0.07]">
-          <div>
-            <p class="text-xs font-medium text-white">${s.title}</p>
-            <p class="text-[11px] text-zinc-500 font-mono">Every ${s.interval_hours}h</p>
-          </div>
-          <button onclick="deleteSchedule('${s.id}')" class="text-xs text-rose-400 hover:text-rose-300 px-2 py-1">Remove</button>
-        </div>`).join('');
-    }
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statRunning').textContent = run;
+      document.getElementById('statApproval').textContent = awaitCount;
+      document.getElementById('statCompleted').textContent = done;
+      document.getElementById('navMissionCount').textContent = total;
+      document.getElementById('attentionText').textContent = `${awaitCount} mission${awaitCount === 1 ? '' : 's'} waiting for your approval. Review them so your agents can continue.`;
+      document.getElementById('emptyRunningBox').classList.toggle('is-empty', run === 0);
 
-    async function loadTasks() {
-      const res = await fetch(`${API}/tasks?limit=50`);
-      allTasks = await res.json();
-      document.getElementById('statTotal').textContent = allTasks.length;
-      document.getElementById('statRunning').textContent = allTasks.filter(t => ['running', 'queued', 'approved_to_finalize'].includes(t.status)).length;
-      document.getElementById('statApproval').textContent = allTasks.filter(t => t.status === 'awaiting_approval').length;
-      document.getElementById('statCompleted').textContent = allTasks.filter(t => t.status === 'completed').length;
-      renderTaskList();
-    }
+      const mapStatus = (s) => {
+        if (s === 'awaiting_approval') return { dot: 'dot-await', badge: 'badge-await', btn: 'btn-amber', cta: 'Review', filter: 'awaiting_approval' };
+        if (s === 'completed') return { dot: 'dot-done', badge: 'badge-done', btn: 'btn-ghost', cta: 'View', filter: 'completed' };
+        if (['running', 'queued', 'approved_to_finalize'].includes(s)) return { dot: 'dot-run', badge: 'badge-run', btn: 'btn-ghost', cta: 'Open', filter: 'running' };
+        return { dot: 'dot-pending', badge: 'badge-pending', btn: 'btn-ghost', cta: 'Open', filter: 'pending' };
+      };
 
-    function renderTaskList() {
-      const q = document.getElementById('searchInput').value.toLowerCase();
-      const filtered = allTasks.filter(t => t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q));
-      document.getElementById('missionCount').textContent = filtered.length;
-      const list = document.getElementById('taskList');
-      if (!filtered.length) {
-        list.innerHTML = `<p class="text-xs text-zinc-500 px-2 py-6 text-center">No matching missions.</p>`;
-        return;
-      }
-      list.innerHTML = filtered.map(t => {
-        const isSelected = t.id === selectedTaskId;
+      const visible = items.slice(0, 10);
+      document.getElementById('missionList').innerHTML = visible.map(t => {
+        const m = mapStatus(t.status);
         return `
-          <button onclick="selectTask('${t.id}')"
-            class="w-full text-left p-3 rounded-xl border transition cursor-pointer ${isSelected ? 'bg-[#14141F] border-accent/60' : 'bg-transparent border-transparent hover:bg-white/[0.03]'}">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-1.5 h-1.5 rounded-full shrink-0 ${statusDot[t.status] || statusDot.pending}"></span>
-              <span class="text-xs font-medium text-zinc-100 truncate">${t.title}</span>
+          <li class="mission-row" data-status="${m.filter}">
+            <div class="mission-info">
+              <span class="status-dot ${m.dot}" aria-hidden="true"></span>
+              <div class="mission-text">
+                <h3 class="mission-title">${t.title}</h3>
+                <p class="mission-desc">${t.description}</p>
+              </div>
             </div>
-            <div class="flex items-center justify-between mt-1.5 pl-3.5">
-              <span class="text-[11px] text-zinc-500 truncate max-w-[165px]">${t.description}</span>
-              <span class="text-[10px] font-mono text-zinc-400">${t.status.replace('_', ' ')}</span>
+            <div class="mission-actions">
+              <span class="status-badge ${m.badge}">${t.status}</span>
+              <a href="#mission-${t.id}" onclick="inspectMission('${t.id}'); return false;" class="btn ${m.btn}">${m.cta}</a>
             </div>
-          </button>`;
+          </li>`;
       }).join('');
+
+      document.getElementById('footerSummary').innerHTML = `Showing ${visible.length} of ${total} missions · <label for="f-all" style="color:var(--indigo);cursor:pointer;">View all</label>`;
     }
 
-    async function selectTask(id) {
-      selectedTaskId = id;
-      renderTaskList();
+    async function inspectMission(id) {
+      selectedId = id;
+      openModal('detailModal');
       const res = await fetch(`${API}/tasks/${id}`);
       if (!res.ok) return;
-      const task = await res.json();
+      const t = await res.json();
+      document.getElementById('dTitle').textContent = t.title;
+      document.getElementById('dDesc').textContent = t.description;
+      document.getElementById('dExportBtn').href = `${API}/tasks/${t.id}/export`;
+      document.getElementById('dReportBtn').href = `${API}/tasks/${t.id}/report`;
 
-      document.getElementById('emptyState').classList.add('hidden');
-      document.getElementById('detailPanel').classList.remove('hidden');
-      document.getElementById('detailId').textContent = `#${task.id.slice(0, 8)}`;
-      document.getElementById('detailTitle').textContent = task.title;
-      document.getElementById('detailDesc').textContent = task.description;
-      document.getElementById('exportBtn').href = `/tasks//export`;
-      document.getElementById('reportBtn').href = `/api/v1/tasks/${task.id}/report`;
+      const pend = (t.approvals || []).find(a => a.status === 'pending');
+      pendingAppId = pend ? pend.id : null;
+      document.getElementById('dApprovalBox').classList.toggle('hidden', !pend);
 
-      const brandBadge = document.getElementById('detailBrandBadge');
-      const brandObj = allBrands.find(b => b.id === task.brand_id);
-      if (brandObj) {
-        brandBadge.textContent = `Brand: ${brandObj.name}`;
-        brandBadge.classList.remove('hidden');
+      const finalBox = document.getElementById('dFinalBox');
+      if (t.final_output) {
+        document.getElementById('dFinalText').textContent = t.final_output;
+        finalBox.classList.remove('hidden');
       } else {
-        brandBadge.classList.add('hidden');
+        finalBox.classList.add('hidden');
       }
 
-      const badge = document.getElementById('detailStatus');
-      badge.textContent = task.status.replaceAll('_', ' ');
-      badge.className = `text-[11px] font-medium px-2.5 py-0.5 rounded-full capitalize ${statusBadge[task.status] || statusBadge.pending}`;
+      const sorted = (t.executions || []).sort((a, b) => a.step_order - b.step_order);
+      document.getElementById('dExecList').innerHTML = sorted.length
+        ? sorted.map(e => `<div class="trace-card"><strong>0${e.step_order} • ${(e.output_payload?.role || e.agent_name)}</strong><pre class="trace-pre">${e.output_payload?.response || 'Running...'}</pre></div>`).join('')
+        : '<p style="color:var(--text-muted);font-size:13px;">Click "Run / Resume" to start the 10-agent pipeline.</p>';
+    }
 
-      const completedSteps = new Set((task.executions || []).filter(e => e.status === 'completed').map(e => e.step_order));
-      const runningSteps = new Set((task.executions || []).filter(e => e.status === 'running').map(e => e.step_order));
-      document.getElementById('progressLabel').textContent = `${completedSteps.size} / 10 Agents`;
+    async function triggerRunSelected() {
+      if (!selectedId) return;
+      await fetch(`${API}/tasks/${selectedId}/run`, { method: 'POST' });
+      await inspectMission(selectedId);
+      await syncAll();
+    }
 
-      let barHtml = '';
-      for (let i = 1; i <= 10; i++) {
-        let cls = 'bg-white/[0.07]';
-        if (completedSteps.has(i)) cls = 'bg-emerald-400';
-        else if (runningSteps.has(i)) cls = 'bg-accent animate-pulse';
-        else if (i === 10 && task.status === 'awaiting_approval') cls = 'bg-amber-400/60';
-        barHtml += `<div class="h-1.5 rounded-full ${cls}"></div>`;
-      }
-      document.getElementById('stepBar').innerHTML = barHtml;
+    async function resolveMissionApproval(decision) {
+      if (!pendingAppId) return;
+      await fetch(`${API}/tasks/approvals/${pendingAppId}/resolve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision, reviewer_notes: decision })
+      });
+      await inspectMission(selectedId);
+      await syncAll();
+    }
 
-      const pending = (task.approvals || []).find(a => a.status === 'pending');
-      const approvalCard = document.getElementById('approvalCard');
-      if (pending) {
-        pendingApprovalId = pending.id;
-        document.getElementById('approvalSummary').textContent = pending.action_summary;
-        approvalCard.classList.remove('hidden');
-      } else {
-        pendingApprovalId = null;
-        approvalCard.classList.add('hidden');
-      }
+    async function switchModel(model) {
+      await fetch(`${API}/models/select`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model })
+      });
+    }
 
-      const finalCard = document.getElementById('finalOutputCard');
-      if (task.final_output) {
-        document.getElementById('finalOutputText').textContent = task.final_output;
-        finalCard.classList.remove('hidden');
-      } else {
-        finalCard.classList.add('hidden');
-      }
+    function openStudioModal() {
+      openModal('studioModal');
+      if (!activeStudioKey && studioCache.length) activeStudioKey = studioCache[0].name;
+      renderStudio();
+    }
 
-      const execList = document.getElementById('executionList');
-      const sorted = (task.executions || []).sort((a, b) => a.step_order - b.step_order);
-      if (!sorted.length) {
-        execList.innerHTML = `<div class="panel rounded-xl p-8 text-center text-xs text-zinc-500">Click "Run / Resume" to dispatch all 10 agents.</div>`;
-      } else {
-        execList.innerHTML = sorted.map(ex => {
-          const role = ex.output_payload?.role || ex.input_payload?.role || ex.agent_name;
-          const body = ex.output_payload?.response || 'Generating response with local Qwen3:1.7b...';
-          const webTag = ex.input_payload?.used_web_search ? `<span class="text-[10px] px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 font-mono">Live Web</span>` : '';
-          const timeTag = ex.duration_ms ? `<span class="text-[10px] font-mono text-zinc-500">${(ex.duration_ms / 1000).toFixed(1)}s</span>` : '';
-          return `
-            <div class="panel rounded-xl p-5">
-              <div class="flex items-center justify-between gap-3 mb-3">
-                <div class="flex items-center gap-2.5">
-                  <span class="px-2 py-0.5 rounded-md bg-accent/15 text-[#A79BFF] font-mono text-[11px] font-medium">0${ex.step_order}`.slice(-2) + `</span>
-                  <h4 class="text-sm font-semibold text-white">${role}</h4>
-                  ${webTag}
-                </div>
-                <div class="flex items-center gap-2">
-                  ${timeTag}
-                  <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full capitalize ${statusBadge[ex.status] || statusBadge.pending}">${ex.status}</span>
-                </div>
-              </div>
-              <div class="whitespace-pre-wrap text-[13px] text-zinc-300 leading-relaxed bg-[#08080C] p-3.5 rounded-lg border border-white/[0.05]">${body}</div>
-            </div>`;
-        }).join('');
+    function renderStudio() {
+      document.getElementById('studioList').innerHTML = studioCache.map(a =>
+        `<button type="button" onclick="activeStudioKey='${a.name}';renderStudio();" class="btn btn-ghost" style="justify-content:flex-start;${a.name===activeStudioKey?'border-color:var(--indigo);':''}">${a.step_order}. ${a.role_title}</button>`
+      ).join('');
+      const cur = studioCache.find(a => a.name === activeStudioKey);
+      if (cur) {
+        document.getElementById('stRole').value = cur.role_title;
+        document.getElementById('stTokens').value = cur.max_tokens;
+        document.getElementById('stTokVal').textContent = cur.max_tokens;
+        document.getElementById('stPrompt').value = cur.system_prompt;
+        document.getElementById('stActive').checked = cur.is_active;
       }
     }
+
+    document.getElementById('studioForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!activeStudioKey) return;
+      await fetch(`${API}/agents/${activeStudioKey}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role_title: document.getElementById('stRole').value,
+          max_tokens: parseInt(document.getElementById('stTokens').value, 10),
+          system_prompt: document.getElementById('stPrompt').value,
+          is_active: document.getElementById('stActive').checked,
+        })
+      });
+      await syncAll();
+      renderStudio();
+    });
+
+    async function resetStudioAgents() {
+      await fetch(`${API}/agents/reset`, { method: 'POST' });
+      await syncAll();
+      renderStudio();
+    }
+
+    async function openScheduleModal() {
+      openModal('scheduleModal');
+      const res = await fetch(`${API}/tasks/schedules`);
+      const list = await res.json();
+      document.getElementById('scheduleList').innerHTML = list.map(s =>
+        `<div class="trace-card" style="display:flex;justify-content:space-between;align-items:center;"><span>${s.title} (${s.interval_hours}h)</span><button type="button" onclick="fetch('${API}/tasks/schedules/${s.id}',{method:'DELETE'}).then(openScheduleModal)" class="btn btn-ghost">Remove</button></div>`
+      ).join('');
+    }
+
+    async function openTelemetryModal() {
+      openModal('telemetryModal');
+      const res = await fetch(`${API}/analytics`);
+      const d = await res.json();
+      document.getElementById('telemetryBody').innerHTML = `
+        <p><strong>Completion Rate:</strong> ${d.completion_rate_pct}% • <strong>Total Agent Runs:</strong> ${d.total_agent_runs} • <strong>Avg Latency:</strong> ${d.avg_step_seconds}s</p>
+        ${d.agents.map(a => `<div class="trace-card" style="display:flex;justify-content:space-between;"><span class="mono">${a.agent_name}</span><span class="mono">${a.runs} runs · ${a.avg_seconds}s</span></div>`).join('')}`;
+    }
+
+    document.getElementById('taskForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch(`${API}/tasks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: document.getElementById('titleInput').value.trim(),
+          description: document.getElementById('descInput').value.trim(),
+          brand_id: document.getElementById('brandSelect').value || null,
+          webhook_url: document.getElementById('webhookInput').value.trim() || null,
+        })
+      });
+      const task = await res.json();
+      await fetch(`${API}/tasks/${task.id}/run`, { method: 'POST' });
+      closeModal('missionModal');
+      await syncAll();
+      await inspectMission(task.id);
+    });
 
     document.getElementById('brandForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -770,8 +770,8 @@
           core_offerings: document.getElementById('bOfferings').value.trim(),
         })
       });
-      closeBrandModal();
-      await loadBrands();
+      closeModal('brandModal');
+      await syncAll();
     });
 
     document.getElementById('scheduleForm').addEventListener('submit', async (e) => {
@@ -785,277 +785,15 @@
           interval_hours: parseInt(document.getElementById('sInterval').value, 10),
         })
       });
-      document.getElementById('sTitle').value = '';
-      document.getElementById('sDesc').value = '';
-      await loadSchedules();
+      openScheduleModal();
+      syncAll();
     });
 
-    async function deleteSchedule(id) {
-      await fetch(`${API}/tasks/schedules/${id}`, { method: 'DELETE' });
-      await loadSchedules();
-    }
-
-    document.getElementById('taskForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const title = document.getElementById('titleInput').value.trim();
-      const description = document.getElementById('descInput').value.trim();
-      const brand_id = document.getElementById('brandSelect').value || null;
-      const webhook_url = document.getElementById('webhookInput').value.trim() || null;
-      closeModal();
-
-      const res = await fetch(`${API}/tasks`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, description, brand_id, webhook_url })
-      });
-      const task = await res.json();
-      await fetch(`${API}/tasks/${task.id}/run`, { method: 'POST' });
-      document.getElementById('titleInput').value = '';
-      document.getElementById('descInput').value = '';
-      document.getElementById('webhookInput').value = '';
-      await loadTasks();
-      await selectTask(task.id);
-    });
-
-    async function triggerSelectedTask() {
-      if (!selectedTaskId) return;
-      await fetch(`${API}/tasks/${selectedTaskId}/run`, { method: 'POST' });
-      await loadTasks();
-      await selectTask(selectedTaskId);
-    }
-
-    async function deleteSelectedTask() {
-      if (!selectedTaskId) return;
-      await fetch(`${API}/tasks/${selectedTaskId}`, { method: 'DELETE' });
-      selectedTaskId = null;
-      document.getElementById('detailPanel').classList.add('hidden');
-      document.getElementById('emptyState').classList.remove('hidden');
-      await loadTasks();
-    }
-
-    async function resolveApproval(decision) {
-      if (!pendingApprovalId) return;
-      await fetch(`${API}/tasks/approvals/${pendingApprovalId}/resolve`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ decision, reviewer_notes: `Resolved via Command Center: ${decision}` })
-      });
-      await loadTasks();
-      await selectTask(selectedTaskId);
-    }
-
-    function copyFinalOutput() {
-      navigator.clipboard.writeText(document.getElementById('finalOutputText').textContent);
-    }
-
-    let studioAgents = [];
-    let selectedStudioAgentName = null;
-
-    function openAgentStudioModal() {
-      document.getElementById('agentStudioModal').classList.remove('hidden');
-      async function loadModels() {
-      try {
-        const res = await fetch(`${API}/models`);
-        if (!res.ok) return;
-        const data = await res.json();
-        const sel = document.getElementById('modelSelect');
-        sel.innerHTML = data.available_models.map(m =>
-          `<option value="${m}" ${m === data.active_model ? 'selected' : ''}>${m}</option>`
-        ).join('');
-      } catch {}
-    }
-
-    async function switchModel(model) {
-      await fetch(`${API}/models/select`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model })
-      });
-    }
-
-    function openAnalyticsModal() {
-      document.getElementById('analyticsModal').classList.remove('hidden');
-      loadAnalytics();
-    }
-    function closeAnalyticsModal() {
-      document.getElementById('analyticsModal').classList.add('hidden');
-    }
-
-    async function loadAnalytics() {
-      const res = await fetch(`${API}/analytics`);
-      if (!res.ok) return;
-      const data = await res.json();
-      document.getElementById('anaRate').textContent = `${data.completion_rate_pct}%`;
-      document.getElementById('anaRuns').textContent = data.total_agent_runs;
-      document.getElementById('anaAvgSec').textContent = `${data.avg_step_seconds}s`;
-
-      const container = document.getElementById('anaAgentBars');
-      if (!data.agents.length) {
-        container.innerHTML = '<p class="text-xs text-zinc-500 text-center py-6">No completed agent runs recorded yet.</p>';
-        return;
-      }
-      const maxSec = Math.max(...data.agents.map(a => a.avg_seconds), 1);
-      container.innerHTML = data.agents.map(a => {
-        const pct = Math.min(100, Math.round((a.avg_seconds / maxSec) * 100));
-        return `
-          <div class="p-2.5 rounded-xl bg-[#070709] border border-white/[0.06] space-y-1.5">
-            <div class="flex items-center justify-between text-xs">
-              <span class="font-mono text-zinc-200">${a.agent_name}</span>
-              <span class="font-mono text-zinc-400">${a.runs} runs • <strong class="text-indigo-300">${a.avg_seconds}s</strong></span>
-            </div>
-            <div class="w-full h-1.5 bg-white/[0.06] rounded-full overflow-hidden">
-              <div class="h-full bg-gradient-to-r from-[#6D5DFC] to-[#3B82F6] rounded-full" style="width: ${pct}%"></div>
-            </div>
-          </div>`;
-      }).join('');
-    }
-
-    loadModels();
-    loadStudioAgents();
-    }
-    function closeAgentStudioModal() {
-      document.getElementById('agentStudioModal').classList.add('hidden');
-    }
-
-    async function loadStudioAgents() {
-      const res = await fetch(`${API}/agents`);
-      if (!res.ok) return;
-      studioAgents = await res.json();
-      const activeCount = studioAgents.filter(a => a.is_active).length;
-      document.getElementById('activeAgentCount').textContent = activeCount;
-      if (!selectedStudioAgentName && studioAgents.length) {
-        selectedStudioAgentName = studioAgents[0].name;
-      }
-      renderStudioList();
-      if (selectedStudioAgentName) selectStudioAgent(selectedStudioAgentName);
-    }
-
-    function renderStudioList() {
-      const list = document.getElementById('studioAgentList');
-      list.innerHTML = studioAgents.map(a => {
-        const active = a.name === selectedStudioAgentName;
-        return `
-          <button type="button" onclick="selectStudioAgent('${a.name}')"
-            class="w-full text-left p-2.5 rounded-xl border transition cursor-pointer ${active ? 'bg-[#151522] border-accent/60' : 'bg-transparent border-transparent hover:bg-white/[0.03]'}">
-            <div class="flex items-center justify-between">
-              <span class="text-[11px] font-mono text-indigo-300">0${a.step_order}`.slice(-2) + ` • ${a.max_tokens}t</span>
-              <span class="w-1.5 h-1.5 rounded-full ${a.is_active ? 'bg-emerald-400' : 'bg-zinc-600'}"></span>
-            </div>
-            <p class="text-xs font-medium text-white truncate mt-0.5">${a.role_title}</p>
-          </button>`;
-      }).join('');
-    }
-
-    function selectStudioAgent(name) {
-      selectedStudioAgentName = name;
-      renderStudioList();
-      const ag = studioAgents.find(a => a.name === name);
-      if (!ag) return;
-      document.getElementById('studioAgentKey').textContent = ag.name;
-      document.getElementById('studioRoleTitle').value = ag.role_title;
-      document.getElementById('studioMaxTokens').value = ag.max_tokens;
-      document.getElementById('studioTokenVal').textContent = ag.max_tokens;
-      document.getElementById('studioSystemPrompt').value = ag.system_prompt;
-      document.getElementById('studioIsActive').checked = ag.is_active;
-      document.getElementById('studioStatusMsg').textContent = '';
-    }
-
-    document.getElementById('agentStudioForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!selectedStudioAgentName) return;
-      const res = await fetch(`${API}/agents/${selectedStudioAgentName}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          role_title: document.getElementById('studioRoleTitle').value.trim(),
-          max_tokens: parseInt(document.getElementById('studioMaxTokens').value, 10),
-          system_prompt: document.getElementById('studioSystemPrompt').value.trim(),
-          is_active: document.getElementById('studioIsActive').checked,
-        })
-      });
-      if (res.ok) {
-        document.getElementById('studioStatusMsg').textContent = 'Saved to PostgreSQL!';
-        await loadStudioAgents();
-      }
-    });
-
-    async function resetAllAgents() {
-      await fetch(`${API}/agents/reset`, { method: 'POST' });
-      document.getElementById('studioStatusMsg').textContent = 'All 10 agents reset to defaults.';
-      await loadStudioAgents();
-    }
-
-    async function loadModels() {
-      try {
-        const res = await fetch(`${API}/models`);
-        if (!res.ok) return;
-        const data = await res.json();
-        const sel = document.getElementById('modelSelect');
-        sel.innerHTML = data.available_models.map(m =>
-          `<option value="${m}" ${m === data.active_model ? 'selected' : ''}>${m}</option>`
-        ).join('');
-      } catch {}
-    }
-
-    async function switchModel(model) {
-      await fetch(`${API}/models/select`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model })
-      });
-    }
-
-    function openAnalyticsModal() {
-      document.getElementById('analyticsModal').classList.remove('hidden');
-      loadAnalytics();
-    }
-    function closeAnalyticsModal() {
-      document.getElementById('analyticsModal').classList.add('hidden');
-    }
-
-    async function loadAnalytics() {
-      const res = await fetch(`${API}/analytics`);
-      if (!res.ok) return;
-      const data = await res.json();
-      document.getElementById('anaRate').textContent = `${data.completion_rate_pct}%`;
-      document.getElementById('anaRuns').textContent = data.total_agent_runs;
-      document.getElementById('anaAvgSec').textContent = `${data.avg_step_seconds}s`;
-
-      const container = document.getElementById('anaAgentBars');
-      if (!data.agents.length) {
-        container.innerHTML = '<p class="text-xs text-zinc-500 text-center py-6">No completed agent runs recorded yet.</p>';
-        return;
-      }
-      const maxSec = Math.max(...data.agents.map(a => a.avg_seconds), 1);
-      container.innerHTML = data.agents.map(a => {
-        const pct = Math.min(100, Math.round((a.avg_seconds / maxSec) * 100));
-        return `
-          <div class="p-2.5 rounded-xl bg-[#070709] border border-white/[0.06] space-y-1.5">
-            <div class="flex items-center justify-between text-xs">
-              <span class="font-mono text-zinc-200">${a.agent_name}</span>
-              <span class="font-mono text-zinc-400">${a.runs} runs • <strong class="text-indigo-300">${a.avg_seconds}s</strong></span>
-            </div>
-            <div class="w-full h-1.5 bg-white/[0.06] rounded-full overflow-hidden">
-              <div class="h-full bg-gradient-to-r from-[#6D5DFC] to-[#3B82F6] rounded-full" style="width: ${pct}%"></div>
-            </div>
-          </div>`;
-      }).join('');
-    }
-
-    loadModels();
-    loadStudioAgents();
-    checkHealth();
-    loadBrands();
-    loadSchedules();
-    loadTasks();
+    syncAll();
     setInterval(() => {
-      loadTasks();
-      if (selectedTaskId) selectTask(selectedTaskId);
-    }, 3000);
+      syncAll();
+      if (selectedId && !document.getElementById('detailModal').classList.contains('hidden')) inspectMission(selectedId);
+    }, 3500);
   </script>
 </body>
 </html>
-
-
-
-
