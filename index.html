@@ -98,6 +98,14 @@
               </a>
             </li>
             <li>
+              <a href="#agency-branding" onclick="openBrandingModal(); return false;" class="nav-item">
+                <span class="nav-left">
+                  <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>
+                  <span>Agency Branding</span>
+                </span>
+              </a>
+            </li>
+            <li>
               <a href="/docs" target="_blank" rel="noopener" class="nav-item">
                 <span class="nav-left">
                   <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
@@ -532,8 +540,77 @@
     </div>
   </div>
 
+  <!-- Phase 11 Agency White-Label Branding Modal -->
+  <div id="brandingModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 style="margin:0;font-size:16px;">White-Label Client Report Branding</h2>
+        <button type="button" onclick="closeModal('brandingModal')" class="btn btn-ghost">Close</button>
+      </div>
+      <form id="brandingForm" class="form-grid">
+        <div>
+          <label class="field-label" for="wlName">Agency Name (Header on Client PDF)</label>
+          <input id="wlName" class="field-input" value="Craftloop Digital" required />
+        </div>
+        <div>
+          <label class="field-label" for="wlAccent">Report Accent Hex Color</label>
+          <input id="wlAccent" type="color" class="field-input" value="#10b981" style="height:42px;padding:4px;" />
+        </div>
+        <div>
+          <label class="field-label" for="wlFooter">Client Report Footer Note</label>
+          <input id="wlFooter" class="field-input" value="Prepared autonomously by Craftloop Digital • AI Strategy Division" required />
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+          <button type="button" onclick="closeModal('brandingModal')" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-gradient">Save Report Branding</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
     const API = '/api/v1';
+    let isDemoMode = false;
+
+    function getBranding() {
+      try {
+        return JSON.parse(localStorage.getItem('craftloop_wl') || 'null') || {
+          agency_name: 'Craftloop Digital',
+          accent: '#10b981',
+          footer_note: 'Prepared autonomously by Craftloop Digital • AI Strategy Division'
+        };
+      } catch {
+        return { agency_name: 'Craftloop Digital', accent: '#10b981', footer_note: 'Prepared autonomously by Craftloop Digital' };
+      }
+    }
+
+    function openBrandingModal() {
+      const b = getBranding();
+      document.getElementById('wlName').value = b.agency_name;
+      document.getElementById('wlAccent').value = b.accent;
+      document.getElementById('wlFooter').value = b.footer_note;
+      openModal('brandingModal');
+    }
+
+    document.getElementById('brandingForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      localStorage.setItem('craftloop_wl', JSON.stringify({
+        agency_name: document.getElementById('wlName').value.trim(),
+        accent: document.getElementById('wlAccent').value,
+        footer_note: document.getElementById('wlFooter').value.trim()
+      }));
+      closeModal('brandingModal');
+    });
+
+    function buildReportUrl(taskId) {
+      const b = getBranding();
+      const q = new URLSearchParams({
+        agency_name: b.agency_name,
+        accent: b.accent,
+        footer_note: b.footer_note
+      });
+      return `${API}/tasks/${taskId}/report?${q.toString()}`;
+    }
     let tasksCache = [];
     let selectedId = null;
     let pendingAppId = null;
@@ -576,7 +653,18 @@
             `<option value="${x}" ${x === m.active_model ? 'selected' : ''}>${x}</option>`
           ).join('');
         }
-      } catch {}
+      } catch {
+        if (!isDemoMode) {
+          isDemoMode = true;
+          const pill = document.getElementById('healthPill');
+          if (pill) {
+            pill.style.background = '#eff6ff';
+            pill.style.borderColor = '#bfdbfe';
+            pill.style.color = '#1d4ed8';
+            pill.innerHTML = '<span class="pulse-dot" style="background:#2563eb;"></span><span>Interactive Demo Mode</span>';
+          }
+        }
+      }
     }
 
     function renderLiveMissions(items) {
@@ -631,7 +719,7 @@
       document.getElementById('dTitle').textContent = t.title;
       document.getElementById('dDesc').textContent = t.description;
       document.getElementById('dExportBtn').href = `${API}/tasks/${t.id}/export`;
-      document.getElementById('dReportBtn').href = `${API}/tasks/${t.id}/report`;
+      document.getElementById('dReportBtn').href = buildReportUrl(t.id);
 
       const pend = (t.approvals || []).find(a => a.status === 'pending');
       pendingAppId = pend ? pend.id : null;
@@ -797,5 +885,6 @@
   </script>
 </body>
 </html>
+
 
 
