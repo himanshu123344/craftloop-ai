@@ -66,6 +66,15 @@
               </a>
             </li>
             <li>
+              <a href="#web-builder" onclick="openModal('webBuilderModal'); return false;" class="nav-item">
+                <span class="nav-left">
+                  <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
+                  <span>Web Builder AI</span>
+                </span>
+                <span class="nav-pill">NEW</span>
+              </a>
+            </li>
+            <li>
               <a href="#autopilot" onclick="openScheduleModal(); return false;" class="nav-item">
                 <span class="nav-left">
                   <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path><polyline points="21 3 21 8 16 8"></polyline></svg>
@@ -592,8 +601,123 @@
     </div>
   </div>
 
+  <!-- Autonomous Website Builder Agent Modal -->
+  <div id="webBuilderModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <div>
+          <h2 style="margin:0;font-size:17px;">Autonomous Website Builder Agent</h2>
+          <p style="margin:3px 0 0;font-size:12px;color:var(--text-muted);">Prompt likhein—agent complete HTML/CSS/JS project, custom SVG icons, aur topic-matched images generate karega.</p>
+        </div>
+        <button type="button" onclick="closeModal('webBuilderModal')" class="btn btn-ghost">Close</button>
+      </div>
+
+      <form id="webBuilderForm" class="form-grid">
+        <div style="display:grid;grid-template-columns:1fr 140px;gap:12px;">
+          <div>
+            <label class="field-label" for="wbBrand">Brand / Website Name</label>
+            <input id="wbBrand" class="field-input" value="Craftloop Digital" required />
+          </div>
+          <div>
+            <label class="field-label" for="wbAccent">Theme Color</label>
+            <input id="wbAccent" type="color" class="field-input" value="#10b981" style="height:40px;padding:4px;" />
+          </div>
+        </div>
+        <div>
+          <label class="field-label" for="wbPrompt">Website Prompt</label>
+          <textarea id="wbPrompt" rows="2" class="field-input" required placeholder="e.g., Build a modern AI SaaS agency website with hero, services cards, showcase gallery, and lead capture form"></textarea>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span id="wbStatus" class="mono" style="font-size:12px;color:var(--text-muted);">Ready to generate complete project</span>
+          <div style="display:flex;gap:8px;">
+            <button type="button" id="wbDownloadBtn" onclick="downloadBuiltZip()" class="btn btn-ghost hidden">Download .ZIP</button>
+            <button type="submit" class="btn btn-gradient">Build Website Project</button>
+          </div>
+        </div>
+      </form>
+
+      <div id="wbResultBox" class="hidden" style="margin-top:16px;display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" onclick="showWbTab('preview')" class="btn btn-ghost">Live Preview</button>
+          <button type="button" onclick="showWbTab('html')" class="btn btn-ghost">index.html</button>
+          <button type="button" onclick="showWbTab('css')" class="btn btn-ghost">style.css</button>
+          <button type="button" onclick="showWbTab('js')" class="btn btn-ghost">script.js</button>
+        </div>
+        <iframe id="wbPreviewFrame" style="width:100%;height:380px;border:1px solid var(--border);border-radius:12px;background:#fff;"></iframe>
+        <pre id="wbCodeView" class="trace-pre hidden" style="max-height:360px;overflow:auto;"></pre>
+      </div>
+    </div>
+  </div>
+
   <script>
     const API = '/api/v1';
+    let builtFilesCache = null;
+
+    function showWbTab(tab) {
+      const frame = document.getElementById('wbPreviewFrame');
+      const code = document.getElementById('wbCodeView');
+      if (!builtFilesCache) return;
+      if (tab === 'preview') {
+        frame.classList.remove('hidden');
+        code.classList.add('hidden');
+      } else {
+        frame.classList.add('hidden');
+        code.classList.remove('hidden');
+        const map = { html: 'index.html', css: 'style.css', js: 'script.js' };
+        code.textContent = builtFilesCache[map[tab]] || '';
+      }
+    }
+
+    document.getElementById('webBuilderForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById('wbStatus');
+      statusEl.textContent = 'Generating HTML, CSS, JS, SVG icons & images...';
+      const payload = {
+        brand_name: document.getElementById('wbBrand').value.trim(),
+        accent: document.getElementById('wbAccent').value,
+        prompt: document.getElementById('wbPrompt').value.trim()
+      };
+      const res = await fetch(`${API}/web-builder/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        statusEl.textContent = 'Failed to generate website.';
+        return;
+      }
+      const data = await res.json();
+      builtFilesCache = data.files;
+      const inlinedDoc = (builtFilesCache['index.html'] || '')
+        .replace('<link rel="stylesheet" href="style.css" />', `<style>${builtFilesCache['style.css'] || ''}</style>`)
+        .replace('<script src="script.js"></script>', `<script>${builtFilesCache['script.js'] || ''}<\/script>`);
+      document.getElementById('wbPreviewFrame').srcdoc = inlinedDoc;
+      document.getElementById('wbResultBox').classList.remove('hidden');
+      document.getElementById('wbDownloadBtn').classList.remove('hidden');
+      showWbTab('preview');
+      statusEl.textContent = 'Website project built! Preview or download .ZIP.';
+    });
+
+    async function downloadBuiltZip() {
+      const payload = {
+        brand_name: document.getElementById('wbBrand').value.trim(),
+        accent: document.getElementById('wbAccent').value,
+        prompt: document.getElementById('wbPrompt').value.trim()
+      };
+      const res = await fetch(`${API}/web-builder/download-zip`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'craftloop-website-project.zip';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
     const _origFetch = window.fetch.bind(window);
     window.fetch = async (url, opts = {}) => {
       const pin = sessionStorage.getItem('craftloop_pin') || '';
@@ -947,6 +1071,7 @@
   </script>
 </body>
 </html>
+
 
 
 

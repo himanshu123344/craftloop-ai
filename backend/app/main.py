@@ -12,6 +12,7 @@ from app.api.health import router as health_router
 from app.api.tasks import router as tasks_router
 from app.api.agents import router as agents_router
 from app.api.studio_extras import router as extras_router
+from app.api.web_builder import router as web_builder_router
 from app.services.scheduler_service import start_scheduler, stop_scheduler
 
 
@@ -78,6 +79,7 @@ app.include_router(health_router, prefix=settings.API_V1_PREFIX)
 app.include_router(tasks_router, prefix=settings.API_V1_PREFIX)
 app.include_router(agents_router, prefix=settings.API_V1_PREFIX)
 app.include_router(extras_router, prefix=settings.API_V1_PREFIX)
+app.include_router(web_builder_router, prefix=settings.API_V1_PREFIX)
 
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 FRONTEND_INDEX = FRONTEND_DIR / "index.html"
@@ -98,3 +100,4 @@ async def root():
 @app.get("/dashboard", include_in_schema=False)
 async def serve_dashboard():
     return FileResponse(FRONTEND_INDEX)
+
