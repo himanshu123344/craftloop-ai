@@ -1,9 +1,12 @@
-﻿from contextlib import asynccontextmanager
+﻿import secrets
+from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
 from app.core.config import settings
 from app.api.health import router as health_router
 from app.api.tasks import router as tasks_router
@@ -21,7 +24,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title=settings.APP_NAME,
-    version="1.3.0",
+    version="1.4.0",
     docs_url="/docs",
     redoc_url="/redoc",
     lifespan=lifespan,
@@ -34,6 +37,42 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def agency_pin_guard(request: Request, call_next):
+    configured_pin = (settings.AGENCY_ACCESS_PIN or "").strip()
+    path = request.url.path
+
+    # Protect /api/v1 routes except /health and /auth/verify when AGENCY_ACCESS_PIN is set
+    if configured_pin and path.startswith(settings.API_V1_PREFIX):
+        open_paths = (
+            f"{settings.API_V1_PREFIX}/health",
+            f"{settings.API_V1_PREFIX}/auth/verify",
+        )
+        if path not in open_paths and request.method != "OPTIONS":
+            provided = (request.headers.get("X-Agency-Pin") or request.query_params.get("pin") or "").strip()
+            if not provided or not secrets.compare_digest(provided, configured_pin):
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": "Agency PIN required", "pin_required": True},
+                )
+    return await call_next(request)
+
+
+class PinVerifyPayload(BaseModel):
+    pin: str
+
+
+@app.post(f"{settings.API_V1_PREFIX}/auth/verify", tags=["Security"])
+async def verify_agency_pin(payload: PinVerifyPayload):
+    configured_pin = (settings.AGENCY_ACCESS_PIN or "").strip()
+    if not configured_pin:
+        return {"authenticated": True, "pin_enabled": False}
+    if secrets.compare_digest(payload.pin.strip(), configured_pin):
+        return {"authenticated": True, "pin_enabled": True}
+    return JSONResponse(status_code=401, content={"authenticated": False, "detail": "Invalid Agency PIN"})
+
 
 app.include_router(health_router, prefix=settings.API_V1_PREFIX)
 app.include_router(tasks_router, prefix=settings.API_V1_PREFIX)
@@ -50,7 +89,7 @@ async def root():
     return {
         "message": f"Welcome to {settings.APP_NAME}",
         "app": settings.APP_NAME,
-        "version": "1.3.0",
+        "version": "1.4.0",
         "dashboard": "/dashboard",
         "docs": "/docs",
     }
