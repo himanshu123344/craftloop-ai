@@ -940,12 +940,14 @@
 
     syncAll();
     setInterval(() => {
+      if (!document.getElementById('pinLockModal').classList.contains('hidden')) return;
       syncAll();
       if (selectedId && !document.getElementById('detailModal').classList.contains('hidden')) inspectMission(selectedId);
     }, 3500);
   </script>
 </body>
 </html>
+
 
 
 
