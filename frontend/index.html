@@ -71,6 +71,36 @@
     </div>
   </div>
 
+  <!-- Phase 10 Telemetry & Analytics Modal -->
+  <div id="analyticsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-modal w-full max-w-2xl rounded-2xl p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+        <div>
+          <h2 class="text-base font-semibold text-white">Agency Pipeline Telemetry & Performance</h2>
+          <p class="text-xs text-zinc-400 mt-0.5">Live PostgreSQL execution metrics across your local Ollama 10-agent pipeline.</p>
+        </div>
+        <button onclick="closeAnalyticsModal()" class="text-zinc-400 hover:text-white p-1.5 cursor-pointer">✕</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-3">
+        <div class="panel rounded-xl p-3.5">
+          <p class="text-[11px] text-zinc-400">Completion Rate</p>
+          <p id="anaRate" class="text-xl font-semibold text-emerald-400 font-mono mt-1">0%</p>
+        </div>
+        <div class="panel rounded-xl p-3.5">
+          <p class="text-[11px] text-zinc-400">Total Agent Executions</p>
+          <p id="anaRuns" class="text-xl font-semibold text-white font-mono mt-1">0</p>
+        </div>
+        <div class="panel rounded-xl p-3.5">
+          <p class="text-[11px] text-zinc-400">Avg Latency / Agent</p>
+          <p id="anaAvgSec" class="text-xl font-semibold text-indigo-300 font-mono mt-1">0.0s</p>
+        </div>
+      </div>
+
+      <div class="space-y-2 max-h-64 overflow-y-auto pr-1" id="anaAgentBars"></div>
+    </div>
+  </div>
+
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -131,6 +161,9 @@
         class="px-2.5 py-1.5 rounded-lg text-xs font-mono text-zinc-200 bg-white/[0.04] border border-white/10 focus:outline-none focus:border-accent cursor-pointer">
         <option value="qwen3:1.7b">qwen3:1.7b</option>
       </select>
+            <button onclick="openAnalyticsModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-emerald-300 hover:text-white bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 transition cursor-pointer">
+        Telemetry
+      </button>
       <button onclick="openAgentStudioModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-300 hover:text-white bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 transition cursor-pointer">
         Agent Studio (<span id="activeAgentCount">10</span>)
       </button>
@@ -212,6 +245,9 @@
         class="px-2.5 py-1.5 rounded-lg text-xs font-mono text-zinc-200 bg-white/[0.04] border border-white/10 focus:outline-none focus:border-accent cursor-pointer">
         <option value="qwen3:1.7b">qwen3:1.7b</option>
       </select>
+            <button onclick="openAnalyticsModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-emerald-300 hover:text-white bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 transition cursor-pointer">
+        Telemetry
+      </button>
       <button onclick="openAgentStudioModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-300 hover:text-white bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 transition cursor-pointer">
         Agent Studio (<span id="activeAgentCount">10</span>)
       </button>
@@ -487,6 +523,36 @@
           </div>
         </form>
       </div>
+    </div>
+  </div>
+
+  <!-- Phase 10 Telemetry & Analytics Modal -->
+  <div id="analyticsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-modal w-full max-w-2xl rounded-2xl p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+        <div>
+          <h2 class="text-base font-semibold text-white">Agency Pipeline Telemetry & Performance</h2>
+          <p class="text-xs text-zinc-400 mt-0.5">Live PostgreSQL execution metrics across your local Ollama 10-agent pipeline.</p>
+        </div>
+        <button onclick="closeAnalyticsModal()" class="text-zinc-400 hover:text-white p-1.5 cursor-pointer">✕</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-3">
+        <div class="panel rounded-xl p-3.5">
+          <p class="text-[11px] text-zinc-400">Completion Rate</p>
+          <p id="anaRate" class="text-xl font-semibold text-emerald-400 font-mono mt-1">0%</p>
+        </div>
+        <div class="panel rounded-xl p-3.5">
+          <p class="text-[11px] text-zinc-400">Total Agent Executions</p>
+          <p id="anaRuns" class="text-xl font-semibold text-white font-mono mt-1">0</p>
+        </div>
+        <div class="panel rounded-xl p-3.5">
+          <p class="text-[11px] text-zinc-400">Avg Latency / Agent</p>
+          <p id="anaAvgSec" class="text-xl font-semibold text-indigo-300 font-mono mt-1">0.0s</p>
+        </div>
+      </div>
+
+      <div class="space-y-2 max-h-64 overflow-y-auto pr-1" id="anaAgentBars"></div>
     </div>
   </div>
 
@@ -807,6 +873,43 @@
       });
     }
 
+    function openAnalyticsModal() {
+      document.getElementById('analyticsModal').classList.remove('hidden');
+      loadAnalytics();
+    }
+    function closeAnalyticsModal() {
+      document.getElementById('analyticsModal').classList.add('hidden');
+    }
+
+    async function loadAnalytics() {
+      const res = await fetch(`${API}/analytics`);
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById('anaRate').textContent = `${data.completion_rate_pct}%`;
+      document.getElementById('anaRuns').textContent = data.total_agent_runs;
+      document.getElementById('anaAvgSec').textContent = `${data.avg_step_seconds}s`;
+
+      const container = document.getElementById('anaAgentBars');
+      if (!data.agents.length) {
+        container.innerHTML = '<p class="text-xs text-zinc-500 text-center py-6">No completed agent runs recorded yet.</p>';
+        return;
+      }
+      const maxSec = Math.max(...data.agents.map(a => a.avg_seconds), 1);
+      container.innerHTML = data.agents.map(a => {
+        const pct = Math.min(100, Math.round((a.avg_seconds / maxSec) * 100));
+        return `
+          <div class="p-2.5 rounded-xl bg-[#070709] border border-white/[0.06] space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-mono text-zinc-200">${a.agent_name}</span>
+              <span class="font-mono text-zinc-400">${a.runs} runs • <strong class="text-indigo-300">${a.avg_seconds}s</strong></span>
+            </div>
+            <div class="w-full h-1.5 bg-white/[0.06] rounded-full overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-[#6D5DFC] to-[#3B82F6] rounded-full" style="width: ${pct}%"></div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
     loadModels();
     loadStudioAgents();
     }
@@ -902,6 +1005,43 @@
       });
     }
 
+    function openAnalyticsModal() {
+      document.getElementById('analyticsModal').classList.remove('hidden');
+      loadAnalytics();
+    }
+    function closeAnalyticsModal() {
+      document.getElementById('analyticsModal').classList.add('hidden');
+    }
+
+    async function loadAnalytics() {
+      const res = await fetch(`${API}/analytics`);
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById('anaRate').textContent = `${data.completion_rate_pct}%`;
+      document.getElementById('anaRuns').textContent = data.total_agent_runs;
+      document.getElementById('anaAvgSec').textContent = `${data.avg_step_seconds}s`;
+
+      const container = document.getElementById('anaAgentBars');
+      if (!data.agents.length) {
+        container.innerHTML = '<p class="text-xs text-zinc-500 text-center py-6">No completed agent runs recorded yet.</p>';
+        return;
+      }
+      const maxSec = Math.max(...data.agents.map(a => a.avg_seconds), 1);
+      container.innerHTML = data.agents.map(a => {
+        const pct = Math.min(100, Math.round((a.avg_seconds / maxSec) * 100));
+        return `
+          <div class="p-2.5 rounded-xl bg-[#070709] border border-white/[0.06] space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-mono text-zinc-200">${a.agent_name}</span>
+              <span class="font-mono text-zinc-400">${a.runs} runs • <strong class="text-indigo-300">${a.avg_seconds}s</strong></span>
+            </div>
+            <div class="w-full h-1.5 bg-white/[0.06] rounded-full overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-[#6D5DFC] to-[#3B82F6] rounded-full" style="width: ${pct}%"></div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
     loadModels();
     loadStudioAgents();
     checkHealth();
@@ -915,6 +1055,7 @@
   </script>
 </body>
 </html>
+
 
 
 
