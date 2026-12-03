@@ -996,7 +996,12 @@
         body: JSON.stringify(payload)
       });
       if (!res.ok) {
-        statusEl.textContent = 'Failed to generate website.';
+        let detail = `HTTP ${res.status}`;
+        try {
+          const err = await res.json();
+          if (err?.detail) detail = typeof err.detail === 'string' ? err.detail : JSON.stringify(err.detail);
+        } catch {}
+        statusEl.textContent = `Error: ${detail}`;
         return;
       }
       const data = await res.json();
@@ -1104,3 +1109,4 @@
   </script>
 </body>
 </html>
+

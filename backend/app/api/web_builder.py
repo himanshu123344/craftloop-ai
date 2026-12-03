@@ -7,9 +7,9 @@ router = APIRouter(prefix="/web-builder", tags=["Autonomous Web Builder"])
 
 
 class WebBuildRequest(BaseModel):
-    prompt: str = Field(..., min_length=4, max_length=2000)
-    brand_name: str = Field(default="Craftloop Studio", max_length=120)
-    accent: str = Field(default="#10b981", max_length=20)
+    prompt: str = Field(..., min_length=2, max_length=25000)
+    brand_name: str = Field(default="Craftloop Studio", max_length=150)
+    accent: str = Field(default="#10b981", max_length=30)
 
 
 @router.post("/generate")
