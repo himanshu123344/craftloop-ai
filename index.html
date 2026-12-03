@@ -769,9 +769,12 @@
         }
         if (bRes.ok) {
           const brands = await bRes.json();
+          const sel = document.getElementById('brandSelect');
+          const prevVal = sel.value;
           document.getElementById('navBrandCount').textContent = brands.length;
-          document.getElementById('brandSelect').innerHTML = '<option value="">-- General Mode --</option>' +
+          sel.innerHTML = '<option value="">-- General Mode --</option>' +
             brands.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+          if (prevVal) sel.value = prevVal;
         }
         if (sRes.ok) {
           const scheds = await sRes.json();
@@ -1107,11 +1110,24 @@
     window.addEventListener('hashchange', handleHashRoute);
     syncAll().then(handleHashRoute);
 
+    async function refreshTasksOnly() {
+      const tRes = await fetch(`${API}/tasks?limit=50`);
+      if (tRes.ok) {
+        tasksCache = await tRes.json();
+        if (tasksCache.length) renderLiveMissions(tasksCache);
+      }
+    }
+
     setInterval(() => {
+      if (document.hidden) return;
       if (!document.getElementById('pinLockModal').classList.contains('hidden')) return;
-      syncAll();
-      if (selectedId && !document.getElementById('detailModal').classList.contains('hidden')) inspectMission(selectedId);
-    }, 3500);
+      const hasActiveMission = tasksCache.some(t => ['running', 'queued', 'approved_to_finalize'].includes(t.status));
+      const detailOpen = selectedId && !document.getElementById('detailModal').classList.contains('hidden');
+      if (hasActiveMission || detailOpen) {
+        refreshTasksOnly();
+        if (detailOpen) inspectMission(selectedId);
+      }
+    }, 5000);
   </script>
 </body>
 </html>
