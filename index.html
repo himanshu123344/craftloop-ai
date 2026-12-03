@@ -6,7 +6,7 @@
   <title>Craftloop AI – Autonomous OS v1.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -347,7 +347,7 @@
           </ul>
 
           <div class="panel-footer">
-            <span id="footerSummary">Showing 7 of 13 missions · <label for="f-all" style="color:var(--indigo);cursor:pointer;">View all</label></span>
+            <span id="footerSummary">Showing 7 of 13 missions · <label for="f-all" style="color:var(--emerald);cursor:pointer;">View all</label></span>
           </div>
         </section>
       </div>
@@ -380,7 +380,7 @@
         </div>
       </div>
 
-      <div id="dFinalBox" class="trace-card hidden" style="border-color:rgba(52,211,153,0.35);">
+      <div id="dFinalBox" class="trace-card hidden" style="border-color:rgba(16,185,129,0.4);">
         <strong style="color:var(--green);font-size:12px;">EXECUTIVE DELIVERABLE • AGENT 10</strong>
         <pre id="dFinalText" class="trace-pre"></pre>
       </div>
@@ -619,7 +619,7 @@
           </li>`;
       }).join('');
 
-      document.getElementById('footerSummary').innerHTML = `Showing ${visible.length} of ${total} missions · <label for="f-all" style="color:var(--indigo);cursor:pointer;">View all</label>`;
+      document.getElementById('footerSummary').innerHTML = `Showing ${visible.length} of ${total} missions · <label for="f-all" style="color:var(--emerald);cursor:pointer;">View all</label>`;
     }
 
     async function inspectMission(id) {
@@ -685,7 +685,7 @@
 
     function renderStudio() {
       document.getElementById('studioList').innerHTML = studioCache.map(a =>
-        `<button type="button" onclick="activeStudioKey='${a.name}';renderStudio();" class="btn btn-ghost" style="justify-content:flex-start;${a.name===activeStudioKey?'border-color:var(--indigo);':''}">${a.step_order}. ${a.role_title}</button>`
+        `<button type="button" onclick="activeStudioKey='${a.name}';renderStudio();" class="btn btn-ghost" style="justify-content:flex-start;${a.name===activeStudioKey?'border-color:var(--emerald);':''}">${a.step_order}. ${a.role_title}</button>`
       ).join('');
       const cur = studioCache.find(a => a.name === activeStudioKey);
       if (cur) {

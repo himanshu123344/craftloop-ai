@@ -1,33 +1,37 @@
 ﻿/* =========================================================
-   1. DESIGN TOKENS
+   1. SPENDFLOW.IN DESIGN TOKENS
    ========================================================= */
 :root {
-  --bg-canvas: #0a0a12;
-  --surface: rgba(255, 255, 255, 0.04);
-  --surface-hover: rgba(255, 255, 255, 0.065);
-  --surface-solid: #11111d;
+  --bg-canvas: #09090b;
+  --surface: rgba(255, 255, 255, 0.035);
+  --surface-hover: rgba(255, 255, 255, 0.06);
+  --surface-solid: #111115;
   --border: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.14);
 
-  --text-primary: #f1f1f7;
-  --text-muted: #a3a3b8;
+  --text-primary: #fafafa;
+  --text-muted: #a1a1aa;
 
-  --indigo: #818cf8;
-  --violet: #a78bfa;
-  --blue: #60a5fa;
-  --green: #34d399;
-  --amber: #fbbf24;
+  /* SpendFlow Emerald & Fintech Palette */
+  --emerald: #10b981;
+  --emerald-bright: #34d399;
+  --emerald-deep: #059669;
+  --indigo: #10b981;
+  --violet: #3b82f6;
+  --blue: #3b82f6;
+  --green: #10b981;
+  --amber: #f59e0b;
   --grey: #9ca3af;
-  --rose: #fb7185;
+  --rose: #f43f5e;
 
-  --grad-primary: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a855f7 100%);
+  --grad-primary: linear-gradient(135deg, #10b981 0%, #059669 55%, #3b82f6 100%);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --radius-card: 16px;
   --radius-sm: 10px;
 }
 
 /* =========================================================
-   2. RESET & AMBIENT CANVAS
+   2. RESET & AMBIENT FINTECH GLOW
    ========================================================= */
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -36,7 +40,7 @@ html, body {
   padding: 0;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
   overflow-x: hidden;
@@ -50,8 +54,8 @@ html, body {
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(circle at 22% 20%, rgba(99, 102, 241, 0.18), transparent 42%),
-    radial-gradient(circle at 78% 72%, rgba(168, 85, 247, 0.14), transparent 45%);
+    radial-gradient(circle at 20% 18%, rgba(16, 185, 129, 0.14), transparent 42%),
+    radial-gradient(circle at 80% 74%, rgba(59, 130, 246, 0.11), transparent 45%);
   animation: driftGlow 18s var(--ease-out) infinite alternate;
 }
 
@@ -77,7 +81,7 @@ html, body {
   top: 0;
   height: 100vh;
   padding: 20px 16px;
-  background: rgba(12, 12, 22, 0.86);
+  background: rgba(11, 11, 15, 0.9);
   backdrop-filter: blur(20px);
   border-right: 1px solid var(--border);
   display: flex;
@@ -106,17 +110,17 @@ html, body {
   display: grid;
   place-items: center;
   color: #fff;
-  box-shadow: 0 8px 22px rgba(99, 102, 241, 0.35);
+  box-shadow: 0 8px 22px rgba(16, 185, 129, 0.32);
   transition: transform 0.35s var(--ease-out);
 }
 
 .brand-lockup:hover .brand-icon { transform: rotate(-8deg) scale(1.05); }
 
 .brand-text { display: flex; flex-direction: column; }
-.brand-title { font-weight: 700; font-size: 15px; letter-spacing: -0.01em; }
+.brand-title { font-weight: 700; font-size: 15.5px; letter-spacing: -0.02em; }
 .brand-sub { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--text-muted); }
 
-/* Gradient Buttons with Sweep Shine */
+/* Primary Emerald-Blue Gradient Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -125,6 +129,7 @@ html, body {
   min-height: 44px;
   padding: 0 16px;
   border-radius: 12px;
+  font-family: "Plus Jakarta Sans", sans-serif;
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
@@ -138,10 +143,10 @@ html, body {
 .btn-full { width: 100%; }
 
 .btn-gradient {
-  color: #fff;
-  background-image: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a855f7 100%);
+  color: #ffffff;
+  background-image: linear-gradient(135deg, #10b981 0%, #059669 55%, #3b82f6 100%);
   background-size: 160% 160%;
-  box-shadow: 0 8px 24px -4px rgba(139, 92, 246, 0.45);
+  box-shadow: 0 8px 24px -4px rgba(16, 185, 129, 0.4);
 }
 
 .btn-gradient::after {
@@ -159,7 +164,7 @@ html, body {
 .btn-gradient:hover {
   transform: translateY(-3px);
   background-position: 100% 0%;
-  box-shadow: 0 14px 30px -4px rgba(139, 92, 246, 0.65);
+  box-shadow: 0 14px 30px -4px rgba(16, 185, 129, 0.58);
 }
 
 .btn-gradient:hover::after { left: 135%; }
@@ -176,13 +181,13 @@ html, body {
 }
 
 .btn-ghost:hover {
-  border-color: rgba(129, 140, 248, 0.45);
-  background: rgba(129, 140, 248, 0.12);
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.12);
 }
 
 .btn-amber {
-  background: rgba(251, 191, 36, 0.14);
-  border-color: rgba(251, 191, 36, 0.35);
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.35);
   color: var(--amber);
   min-height: 36px;
   padding: 0 12px;
@@ -191,7 +196,7 @@ html, body {
 }
 
 .btn-amber:hover {
-  background: rgba(251, 191, 36, 0.24);
+  background: rgba(245, 158, 11, 0.24);
   transform: translateY(-2px);
 }
 
@@ -241,12 +246,12 @@ html, body {
   background: var(--surface);
 }
 
-.nav-item:hover .nav-icon { transform: scale(1.12); color: var(--indigo); }
-.nav-item:hover .nav-pill { background: rgba(129, 140, 248, 0.2); color: var(--indigo); }
+.nav-item:hover .nav-icon { transform: scale(1.12); color: var(--emerald); }
+.nav-item:hover .nav-pill { background: rgba(16, 185, 129, 0.18); color: var(--emerald-bright); }
 
 .nav-item.is-active {
   color: var(--text-primary);
-  background: rgba(129, 140, 248, 0.12);
+  background: rgba(16, 185, 129, 0.12);
 }
 
 .nav-item.is-active::before {
@@ -282,7 +287,7 @@ html, body {
 
 .model-select {
   width: 100%;
-  background: rgba(10, 10, 18, 0.85);
+  background: rgba(9, 9, 11, 0.9);
   color: var(--text-primary);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -299,9 +304,9 @@ html, body {
   gap: 8px;
   padding: 9px 12px;
   border-radius: 999px;
-  background: rgba(52, 211, 153, 0.1);
-  border: 1px solid rgba(52, 211, 153, 0.25);
-  color: var(--green);
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  color: var(--emerald-bright);
   font-family: "JetBrains Mono", monospace;
   font-size: 11px;
   font-weight: 500;
@@ -311,15 +316,15 @@ html, body {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--green);
-  box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7);
+  background: var(--emerald);
+  box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
   animation: pulseGreen 2s infinite;
 }
 
 @keyframes pulseGreen {
-  0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7); }
-  70% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+  70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
 }
 
 /* =========================================================
@@ -341,7 +346,7 @@ html, body {
   justify-content: space-between;
   gap: 16px;
   padding: 16px 28px;
-  background: rgba(10, 10, 18, 0.78);
+  background: rgba(9, 9, 11, 0.8);
   backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--border);
 }
@@ -369,8 +374,8 @@ html, body {
   gap: 16px;
   padding: 14px 18px;
   border-radius: var(--radius-card);
-  background: rgba(251, 191, 36, 0.08);
-  border: 1px solid rgba(251, 191, 36, 0.28);
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.28);
 }
 
 .attention-left { display: flex; align-items: center; gap: 12px; color: #fde68a; font-size: 13.5px; }
@@ -409,8 +414,8 @@ html, body {
 
 .stat-card:hover {
   transform: translateY(-5px);
-  border-color: var(--card-accent, var(--indigo));
-  box-shadow: 0 14px 30px -10px var(--card-glow, rgba(129, 140, 248, 0.28));
+  border-color: var(--card-accent, var(--emerald));
+  box-shadow: 0 14px 30px -10px var(--card-glow, rgba(16, 185, 129, 0.26));
 }
 
 .stat-card:hover::after { width: 100%; }
@@ -446,10 +451,10 @@ html, body {
 
 .stat-card:hover .stat-hint { opacity: 1; transform: translateX(0); }
 
-.stat-total { --card-accent: #f1f1f7; --card-glow: rgba(241, 241, 247, 0.16); }
-.stat-run { --card-accent: var(--blue); --card-glow: rgba(96, 165, 250, 0.28); }
-.stat-await { --card-accent: var(--amber); --card-glow: rgba(251, 191, 36, 0.28); }
-.stat-done { --card-accent: var(--green); --card-glow: rgba(52, 211, 153, 0.28); }
+.stat-total { --card-accent: #fafafa; --card-glow: rgba(250, 250, 250, 0.14); }
+.stat-run { --card-accent: var(--blue); --card-glow: rgba(59, 130, 246, 0.28); }
+.stat-await { --card-accent: var(--amber); --card-glow: rgba(245, 158, 11, 0.28); }
+.stat-done { --card-accent: var(--emerald); --card-glow: rgba(16, 185, 129, 0.28); }
 
 /* =========================================================
    6. QUICK ACTIONS
@@ -477,8 +482,8 @@ html, body {
 
 .action-card:hover {
   transform: translateY(-4px);
-  border-color: rgba(129, 140, 248, 0.5);
-  box-shadow: 0 14px 28px -10px rgba(99, 102, 241, 0.3);
+  border-color: rgba(16, 185, 129, 0.5);
+  box-shadow: 0 14px 28px -10px rgba(16, 185, 129, 0.26);
 }
 
 .action-icon {
@@ -493,10 +498,10 @@ html, body {
 
 .action-card:hover .action-icon { transform: scale(1.1) rotate(-6deg); }
 
-.icon-indigo { background: rgba(129, 140, 248, 0.16); color: var(--indigo); }
-.icon-violet { background: rgba(167, 139, 250, 0.16); color: var(--violet); }
-.icon-blue { background: rgba(96, 165, 250, 0.16); color: var(--blue); }
-.icon-green { background: rgba(52, 211, 153, 0.16); color: var(--green); }
+.icon-indigo { background: rgba(16, 185, 129, 0.16); color: var(--emerald); }
+.icon-violet { background: rgba(59, 130, 246, 0.16); color: var(--blue); }
+.icon-blue { background: rgba(6, 182, 212, 0.16); color: #22d3ee; }
+.icon-green { background: rgba(52, 211, 153, 0.16); color: var(--emerald-bright); }
 
 .action-title { margin: 0; font-size: 13.5px; font-weight: 600; }
 .action-desc { margin: 4px 0 0; font-size: 12px; color: var(--text-muted); line-height: 1.45; }
@@ -528,7 +533,7 @@ html, body {
   gap: 4px;
   padding: 4px;
   border-radius: 12px;
-  background: rgba(10, 10, 18, 0.75);
+  background: rgba(9, 9, 11, 0.85);
   border: 1px solid var(--border);
 }
 
@@ -573,8 +578,8 @@ html, body {
 
 .mission-row:hover {
   transform: translateX(6px);
-  border-color: rgba(129, 140, 248, 0.48);
-  box-shadow: 0 10px 24px -10px rgba(99, 102, 241, 0.32);
+  border-color: rgba(16, 185, 129, 0.48);
+  box-shadow: 0 10px 24px -10px rgba(16, 185, 129, 0.26);
 }
 
 .mission-info { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -592,12 +597,12 @@ html, body {
 .dot-pending { background: var(--grey); }
 .dot-await { background: var(--amber); }
 .dot-run { background: var(--blue); }
-.dot-done { background: var(--green); }
+.dot-done { background: var(--emerald); }
 
 .mission-row:hover .dot-pending { box-shadow: 0 0 10px var(--grey); }
 .mission-row:hover .dot-await { box-shadow: 0 0 10px var(--amber); }
 .mission-row:hover .dot-run { box-shadow: 0 0 10px var(--blue); }
-.mission-row:hover .dot-done { box-shadow: 0 0 10px var(--green); }
+.mission-row:hover .dot-done { box-shadow: 0 0 10px var(--emerald); }
 
 .mission-text { min-width: 0; }
 .mission-title { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
@@ -614,9 +619,9 @@ html, body {
 }
 
 .badge-pending { color: var(--grey); background: rgba(156, 163, 175, 0.1); }
-.badge-await { color: var(--amber); background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.28); }
-.badge-run { color: var(--blue); background: rgba(96, 165, 250, 0.12); border-color: rgba(96, 165, 250, 0.28); }
-.badge-done { color: var(--green); background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.28); }
+.badge-await { color: var(--amber); background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.28); }
+.badge-run { color: var(--blue); background: rgba(59, 130, 246, 0.12); border-color: rgba(59, 130, 246, 0.28); }
+.badge-done { color: var(--emerald-bright); background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.28); }
 
 .empty-running {
   display: none;
@@ -638,7 +643,7 @@ html, body {
   padding-top: 6px;
 }
 
-.panel-footer a { color: var(--indigo); text-decoration: none; }
+.panel-footer a { color: var(--emerald-bright); text-decoration: none; }
 .panel-footer a:hover { text-decoration: underline; }
 
 /* =========================================================
@@ -657,7 +662,7 @@ html, body {
 #f-await:focus-visible ~ .content-wrap label[for="f-await"],
 #f-run:focus-visible ~ .content-wrap label[for="f-run"],
 #f-done:focus-visible ~ .content-wrap label[for="f-done"] {
-  outline: 2px solid var(--indigo);
+  outline: 2px solid var(--emerald);
   outline-offset: 2px;
 }
 
@@ -667,7 +672,7 @@ html, body {
 .main-area:has(#f-run:checked) label.tab-label[for="f-run"],
 .main-area:has(#f-done:checked) label.tab-label[for="f-done"] {
   background: var(--grad-primary);
-  color: #fff;
+  color: #ffffff;
 }
 
 .main-area:has(#f-all:checked) .stat-total,
@@ -692,13 +697,13 @@ html, body {
 }
 
 /* =========================================================
-   9. MODALS & WORKSPACE DRAWER (LIVE BACKEND INTEGRATION)
+   9. MODALS & WORKSPACE DRAWER
    ========================================================= */
 .modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgba(5, 5, 10, 0.78);
+  background: rgba(5, 5, 8, 0.8);
   backdrop-filter: blur(12px);
   display: flex;
   align-items: center;
@@ -717,7 +722,7 @@ html, body {
   border: 1px solid var(--border-strong);
   border-radius: 18px;
   padding: 24px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
 }
 
 .modal-card.modal-wide { max-width: 920px; }
@@ -737,13 +742,13 @@ html, body {
   width: 100%;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #090911;
+  background: #09090b;
   border: 1px solid var(--border);
   color: var(--text-primary);
   font-family: inherit;
   font-size: 13px;
 }
-.field-input:focus { outline: none; border-color: var(--indigo); }
+.field-input:focus { outline: none; border-color: var(--emerald); }
 
 .trace-card {
   background: rgba(255, 255, 255, 0.03);
@@ -758,8 +763,8 @@ html, body {
   font-family: inherit;
   font-size: 13px;
   line-height: 1.55;
-  color: #e2e2ee;
-  background: #08080f;
+  color: #e4e4e7;
+  background: #08080a;
   padding: 12px;
   border-radius: 10px;
   margin: 8px 0 0;
