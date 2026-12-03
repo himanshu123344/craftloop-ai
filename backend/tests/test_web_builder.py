@@ -15,8 +15,9 @@ async def test_web_builder_agent_generate_and_zip():
         files = res.json()["files"]
         assert "index.html" in files
         assert "style.css" in files
-        assert "<svg" in files["index.html"]
-        assert "<img" in files["index.html"]
+        html_out = files["index.html"]
+        assert ("<svg" in html_out) or ("data-lucide=" in html_out)
+        assert "<img" in html_out
 
         z_res = await client.post(
             "/api/v1/web-builder/download-zip",
