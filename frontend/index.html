@@ -651,73 +651,27 @@
 
   <script>
     const API = '/api/v1';
+    let tasksCache = [];
+    let selectedId = null;
+    let pendingAppId = null;
+    let studioCache = [];
+    let activeStudioKey = null;
+    let isDemoMode = false;
     let builtFilesCache = null;
 
-    function showWbTab(tab) {
-      const frame = document.getElementById('wbPreviewFrame');
-      const code = document.getElementById('wbCodeView');
-      if (!builtFilesCache) return;
-      if (tab === 'preview') {
-        frame.classList.remove('hidden');
-        code.classList.add('hidden');
-      } else {
-        frame.classList.add('hidden');
-        code.classList.remove('hidden');
-        const map = { html: 'index.html', css: 'style.css', js: 'script.js' };
-        code.textContent = builtFilesCache[map[tab]] || '';
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+      if (window.location.hash) {
+        history.replaceState(null, '', window.location.pathname);
       }
     }
 
-    document.getElementById('webBuilderForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const statusEl = document.getElementById('wbStatus');
-      statusEl.textContent = 'Generating HTML, CSS, JS, SVG icons & images...';
-      const payload = {
-        brand_name: document.getElementById('wbBrand').value.trim(),
-        accent: document.getElementById('wbAccent').value,
-        prompt: document.getElementById('wbPrompt').value.trim()
-      };
-      const res = await fetch(`${API}/web-builder/generate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) {
-        statusEl.textContent = 'Failed to generate website.';
-        return;
-      }
-      const data = await res.json();
-      builtFilesCache = data.files;
-      const inlinedDoc = (builtFilesCache['index.html'] || '')
-        .replace('<link rel="stylesheet" href="style.css" />', `<style>${builtFilesCache['style.css'] || ''}</style>`)
-        .replace('<script src="script.js"></script>', `<script>${builtFilesCache['script.js'] || ''}<\/script>`);
-      document.getElementById('wbPreviewFrame').srcdoc = inlinedDoc;
-      document.getElementById('wbResultBox').classList.remove('hidden');
-      document.getElementById('wbDownloadBtn').classList.remove('hidden');
-      showWbTab('preview');
-      statusEl.textContent = 'Website project built! Preview or download .ZIP.';
-    });
-
-    async function downloadBuiltZip() {
-      const payload = {
-        brand_name: document.getElementById('wbBrand').value.trim(),
-        accent: document.getElementById('wbAccent').value,
-        prompt: document.getElementById('wbPrompt').value.trim()
-      };
-      const res = await fetch(`${API}/web-builder/download-zip`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) return;
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'craftloop-website-project.zip';
-      a.click();
-      URL.revokeObjectURL(url);
-    }
     const _origFetch = window.fetch.bind(window);
     window.fetch = async (url, opts = {}) => {
       const pin = sessionStorage.getItem('craftloop_pin') || '';
@@ -725,7 +679,7 @@
       if (pin) headers.set('X-Agency-Pin', pin);
       const res = await _origFetch(url, { ...opts, headers });
       if (res.status === 401 && String(url).includes('/api/v1') && !String(url).includes('/auth/verify')) {
-        document.getElementById('pinLockModal').classList.remove('hidden');
+        openModal('pinLockModal');
       }
       return res;
     };
@@ -734,7 +688,7 @@
       sessionStorage.removeItem('craftloop_pin');
       document.getElementById('pinInput').value = '';
       document.getElementById('pinError').classList.add('hidden');
-      document.getElementById('pinLockModal').classList.remove('hidden');
+      openModal('pinLockModal');
     }
 
     document.getElementById('pinUnlockForm').addEventListener('submit', async (e) => {
@@ -748,13 +702,12 @@
       if (res.ok) {
         sessionStorage.setItem('craftloop_pin', pin);
         document.getElementById('pinError').classList.add('hidden');
-        document.getElementById('pinLockModal').classList.add('hidden');
+        closeModal('pinLockModal');
         syncAll();
       } else {
         document.getElementById('pinError').classList.remove('hidden');
       }
     });
-    let isDemoMode = false;
 
     function getBranding() {
       try {
@@ -796,14 +749,6 @@
       });
       return `${API}/tasks/${taskId}/report?${q.toString()}`;
     }
-    let tasksCache = [];
-    let selectedId = null;
-    let pendingAppId = null;
-    let studioCache = [];
-    let activeStudioKey = null;
-
-    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
-    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
     async function syncAll() {
       try {
@@ -950,15 +895,23 @@
       });
     }
 
-    function openStudioModal() {
+    async function openStudioModal() {
       openModal('studioModal');
+      if (!studioCache.length) {
+        const res = await fetch(`${API}/agents`);
+        if (res.ok) studioCache = await res.json();
+      }
       if (!activeStudioKey && studioCache.length) activeStudioKey = studioCache[0].name;
       renderStudio();
     }
 
     function renderStudio() {
+      if (!studioCache.length) {
+        document.getElementById('studioList').innerHTML = '<p style="font-size:12px;color:var(--text-muted);">No agents loaded yet.</p>';
+        return;
+      }
       document.getElementById('studioList').innerHTML = studioCache.map(a =>
-        `<button type="button" onclick="activeStudioKey='${a.name}';renderStudio();" class="btn btn-ghost" style="justify-content:flex-start;${a.name===activeStudioKey?'border-color:var(--emerald);':''}">${a.step_order}. ${a.role_title}</button>`
+        `<button type="button" onclick="activeStudioKey='${a.name}';renderStudio();" class="btn btn-ghost" style="justify-content:flex-start;${a.name===activeStudioKey?'border-color:var(--emerald);background:#ecfdf5;':''}">${a.step_order}. ${a.role_title}</button>`
       ).join('');
       const cur = studioCache.find(a => a.name === activeStudioKey);
       if (cur) {
@@ -996,19 +949,87 @@
     async function openScheduleModal() {
       openModal('scheduleModal');
       const res = await fetch(`${API}/tasks/schedules`);
+      if (!res.ok) return;
       const list = await res.json();
-      document.getElementById('scheduleList').innerHTML = list.map(s =>
-        `<div class="trace-card" style="display:flex;justify-content:space-between;align-items:center;"><span>${s.title} (${s.interval_hours}h)</span><button type="button" onclick="fetch('${API}/tasks/schedules/${s.id}',{method:'DELETE'}).then(openScheduleModal)" class="btn btn-ghost">Remove</button></div>`
-      ).join('');
+      document.getElementById('scheduleList').innerHTML = list.length
+        ? list.map(s => `<div class="trace-card" style="display:flex;justify-content:space-between;align-items:center;"><span>${s.title} (${s.interval_hours}h)</span><button type="button" onclick="fetch('${API}/tasks/schedules/${s.id}',{method:'DELETE'}).then(openScheduleModal)" class="btn btn-ghost">Remove</button></div>`).join('')
+        : '<p style="font-size:12px;color:var(--text-muted);">No recurring schedules yet.</p>';
     }
 
     async function openTelemetryModal() {
       openModal('telemetryModal');
       const res = await fetch(`${API}/analytics`);
+      if (!res.ok) return;
       const d = await res.json();
       document.getElementById('telemetryBody').innerHTML = `
         <p><strong>Completion Rate:</strong> ${d.completion_rate_pct}% • <strong>Total Agent Runs:</strong> ${d.total_agent_runs} • <strong>Avg Latency:</strong> ${d.avg_step_seconds}s</p>
         ${d.agents.map(a => `<div class="trace-card" style="display:flex;justify-content:space-between;"><span class="mono">${a.agent_name}</span><span class="mono">${a.runs} runs · ${a.avg_seconds}s</span></div>`).join('')}`;
+    }
+
+    function showWbTab(tab) {
+      const frame = document.getElementById('wbPreviewFrame');
+      const code = document.getElementById('wbCodeView');
+      if (!builtFilesCache) return;
+      if (tab === 'preview') {
+        frame.classList.remove('hidden');
+        code.classList.add('hidden');
+      } else {
+        frame.classList.add('hidden');
+        code.classList.remove('hidden');
+        const map = { html: 'index.html', css: 'style.css', js: 'script.js' };
+        code.textContent = builtFilesCache[map[tab]] || '';
+      }
+    }
+
+    document.getElementById('webBuilderForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById('wbStatus');
+      statusEl.textContent = 'Generating HTML, CSS, JS, SVG icons & images...';
+      const payload = {
+        brand_name: document.getElementById('wbBrand').value.trim(),
+        accent: document.getElementById('wbAccent').value,
+        prompt: document.getElementById('wbPrompt').value.trim()
+      };
+      const res = await fetch(`${API}/web-builder/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        statusEl.textContent = 'Failed to generate website.';
+        return;
+      }
+      const data = await res.json();
+      builtFilesCache = data.files;
+      const inlinedDoc = (builtFilesCache['index.html'] || '')
+        .replace('<link rel="stylesheet" href="style.css" />', '<style>' + (builtFilesCache['style.css'] || '') + '</style>')
+        .replace('<script src="script.js"></' + 'script>', '<script>' + (builtFilesCache['script.js'] || '') + '</' + 'script>');
+      document.getElementById('wbPreviewFrame').srcdoc = inlinedDoc;
+      document.getElementById('wbResultBox').classList.remove('hidden');
+      document.getElementById('wbDownloadBtn').classList.remove('hidden');
+      showWbTab('preview');
+      statusEl.textContent = 'Website project built! Preview or download .ZIP.';
+    });
+
+    async function downloadBuiltZip() {
+      const payload = {
+        brand_name: document.getElementById('wbBrand').value.trim(),
+        accent: document.getElementById('wbAccent').value,
+        prompt: document.getElementById('wbPrompt').value.trim()
+      };
+      const res = await fetch(`${API}/web-builder/download-zip`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'craftloop-website-project.zip';
+      a.click();
+      URL.revokeObjectURL(url);
     }
 
     document.getElementById('taskForm').addEventListener('submit', async (e) => {
@@ -1062,7 +1083,19 @@
       syncAll();
     });
 
-    syncAll();
+    function handleHashRoute() {
+      const h = window.location.hash;
+      if (h === '#web-builder') openModal('webBuilderModal');
+      else if (h === '#agent-studio') openStudioModal();
+      else if (h === '#autopilot') openScheduleModal();
+      else if (h === '#brand-vault') openModal('brandModal');
+      else if (h === '#telemetry') openTelemetryModal();
+      else if (h === '#agency-branding') openBrandingModal();
+    }
+
+    window.addEventListener('hashchange', handleHashRoute);
+    syncAll().then(handleHashRoute);
+
     setInterval(() => {
       if (!document.getElementById('pinLockModal').classList.contains('hidden')) return;
       syncAll();
@@ -1071,9 +1104,3 @@
   </script>
 </body>
 </html>
-
-
-
-
-
-
