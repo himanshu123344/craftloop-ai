@@ -51,7 +51,7 @@ class Task(Base):
     brand: Mapped["BrandProfile | None"] = relationship()
     executions: Mapped[list["AgentExecution"]] = relationship(back_populates="task", cascade="all, delete-orphan")
     approvals: Mapped[list["Approval"]] = relationship(back_populates="task", cascade="all, delete-orphan")
-
+    selected_agents = Column(JSON, nullable=True, default=list)
 
 class AgentExecution(Base):
     __tablename__ = "agent_executions"
