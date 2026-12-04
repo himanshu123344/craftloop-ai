@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import time
 from sqlalchemy import delete, select
@@ -11,10 +12,9 @@ from app.tools.web_search import search_web_snippets
 
 logger = logging.getLogger("craftloop.pipeline")
 
-# How much previous-agent text each step may see (characters).
-ENTRY_CAP = 2500          # per previous output
-CONTEXT_BUDGET = 9000     # normal steps: newest outputs first, within this budget
-FINAL_BUDGET = 22000      # step 10 needs to see EVERYTHING
+ENTRY_CAP = 2500
+CONTEXT_BUDGET = 9000
+FINAL_BUDGET = 22000
 
 
 def build_context(history: list[str], budget: int, entry_cap: int = ENTRY_CAP) -> str:
@@ -59,7 +59,6 @@ async def run_agent_pipeline(task_id: str) -> None:
                     f"Core Offerings: {brand.core_offerings}\n"
                 )
 
-        # Fetch live webpage content if any URL is mentioned in title or brief
         verified_url_context = await fetch_url_context(f"{task.title} {task.description}")
 
         exec_res = await db.execute(
@@ -73,7 +72,6 @@ async def run_agent_pipeline(task_id: str) -> None:
         approved_res = await db.execute(
             select(Approval.id).where(Approval.task_id == task.id, Approval.status == "approved")
         )
-        # approved once => finalizing, even if the server restarted and status was reset
         is_finalizing = task.status == "approved_to_finalize" or approved_res.first() is not None
         task.status = "running"
         await db.commit()
@@ -96,7 +94,6 @@ async def run_agent_pipeline(task_id: str) -> None:
             for spec in pipeline:
                 if not spec.is_active and spec.step_order not in (9, 10):
                     continue
-                # If per-mission agents were chosen, skip unselected worker steps (keep 9 & 10)
                 if selected_set and spec.step_order not in (9, 10) and spec.name not in selected_set:
                     continue
                 if spec.step_order in completed_steps:
@@ -159,6 +156,9 @@ async def run_agent_pipeline(task_id: str) -> None:
                 execution.output_payload = {"role": spec.role_title, "response": output_text}
                 await db.commit()
 
+                # Pause 3 seconds between agents to prevent OpenRouter 429 rate limits
+                await asyncio.sleep(3)
+
                 context_history.append(f"[{spec.role_title}]:\n{output_text}")
                 last_output = output_text
 
@@ -193,7 +193,6 @@ async def run_agent_pipeline(task_id: str) -> None:
         except Exception as exc:
             logger.exception("Pipeline failed for task %s", task_id)
             await db.rollback()
-            # remove the half-finished step so "Run / Resume" starts it cleanly (no duplicates)
             if current_exec_id is not None:
                 await db.execute(
                     delete(AgentExecution).where(
