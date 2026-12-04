@@ -11,12 +11,12 @@ class OllamaService:
         self.timeout = settings.OLLAMA_TIMEOUT
         self.openrouter_api_key = os.getenv("OPENROUTER_API_KEY", "").strip()
 
-    async def generate(self, system_prompt: str, user_prompt: str, max_tokens: int = 500) -> str:
+    async def generate(self, system_prompt: str, user_prompt: str, max_tokens: int = 450) -> str:
         clean_system = (
             f"{system_prompt}\n\n"
             "OUTPUT RULES: Return ONLY the final polished deliverable. "
             "Never include internal thinking, scratchpad notes, or character counting. "
-            "Do NOT use ASCII/Markdown pipe tables (|---|); use clean headings and bullet points instead."
+            "Do NOT use Markdown pipe tables (|---|); use clean headings and bullet points instead."
         )
 
         if self.openrouter_api_key:
@@ -25,12 +25,13 @@ class OllamaService:
                 "Content-Type": "application/json",
             }
             payload = {
-                "model": "meta-llama/llama-3.3-70b-instruct:free",
+                "model": "openrouter/free",
                 "messages": [
                     {"role": "system", "content": clean_system},
                     {"role": "user", "content": user_prompt},
                 ],
-                "max_tokens": max(max_tokens, 800),
+                "reasoning": {"exclude": True},
+                "max_tokens": max(max_tokens, 600),
                 "temperature": 0.4,
             }
             async with httpx.AsyncClient(timeout=self.timeout) as client:
@@ -43,7 +44,6 @@ class OllamaService:
                 data = response.json()
                 message = data.get("choices", [{}])[0].get("message", {})
                 content = message.get("content") or ""
-                # Strip any <think>...</think> blocks if a model emits them
                 content = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()
                 return content or "Deliverable generated."
 
