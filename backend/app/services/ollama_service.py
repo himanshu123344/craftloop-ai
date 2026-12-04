@@ -15,7 +15,7 @@ class OllamaService:
     async def generate(self, system_prompt: str, user_prompt: str, max_tokens: int = 350) -> str:
         # Render / Cloud par GEMINI_API_KEY set hone par Gemini use karega
         if self.gemini_api_key:
-            client = genai.Client(vertexai=True, api_key=self.gemini_api_key)
+            client = genai.Client(api_key=self.gemini_api_key)
             response = await client.aio.models.generate_content(
                 model="gemini-2.5-flash",
                 contents=user_prompt,
