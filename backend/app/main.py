@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 
 from app.core.config import settings
 from app.api.health import router as health_router
@@ -20,6 +20,16 @@ from app.database.session import AsyncSessionLocal
 from app.models.domain import AgentExecution, Task
 
 logger = logging.getLogger("craftloop.startup")
+
+
+async def ensure_schema_updates() -> None:
+    """Safely adds new columns like selected_agents without breaking existing DBs."""
+    try:
+        async with AsyncSessionLocal() as db:
+            await db.execute(text("ALTER TABLE tasks ADD COLUMN IF NOT EXISTS selected_agents JSON;"))
+            await db.commit()
+    except Exception:
+        logger.exception("Schema update check skipped or already applied")
 
 
 async def recover_interrupted_missions() -> None:
@@ -49,6 +59,7 @@ async def recover_interrupted_missions() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await ensure_schema_updates()
     await recover_interrupted_missions()
     start_scheduler()
     yield
@@ -100,11 +111,11 @@ class PinVerifyPayload(BaseModel):
 @app.post(f"{settings.API_V1_PREFIX}/auth/verify", tags=["Security"])
 async def verify_agency_pin(payload: PinVerifyPayload):
     configured_pin = (settings.AGENCY_ACCESS_PIN or "").strip()
-    if not configured_pin:
-        return {"authenticated": True, "pin_enabled": False}
-    if secrets.compare_digest(payload.pin.strip(), configured_pin):
-        return {"authenticated": True, "pin_enabled": True}
-    return JSONResponse(status_code=401, content={"authenticated": False, "detail": "Invalid Agency PIN"})
+    if configured_pin:
+        if secrets.compare_digest(payload.pin.strip(), configured_pin):
+            return {"authenticated": True, "pin_enabled": True}
+        return JSONResponse(status_code=401, content={"authenticated": False, "detail": "Invalid Agency PIN"})
+    return {"authenticated": True, "pin_enabled": False}
 
 
 app.include_router(health_router, prefix=settings.API_V1_PREFIX)
@@ -132,4 +143,3 @@ async def root():
 @app.get("/dashboard", include_in_schema=False)
 async def serve_dashboard():
     return FileResponse(FRONTEND_INDEX)
-
