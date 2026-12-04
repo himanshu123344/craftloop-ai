@@ -8,6 +8,67 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+  <style>
+    .md-render {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      white-space: normal;
+      line-height: 1.65;
+      font-size: 13.5px;
+      color: var(--text-main, #0f172a);
+    }
+    .md-render h1, .md-render h2, .md-render h3, .md-render h4 {
+      font-size: 14.5px;
+      font-weight: 700;
+      margin: 14px 0 6px;
+      color: var(--text-main, #0f172a);
+    }
+    .md-render p {
+      margin: 6px 0;
+    }
+    .md-render ul, .md-render ol {
+      margin: 6px 0 10px 18px;
+      padding: 0;
+    }
+    .md-render li {
+      margin-bottom: 4px;
+    }
+    .md-render strong {
+      font-weight: 700;
+    }
+    .md-render code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(15, 23, 42, 0.06);
+    }
+    .agent-picker-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 10px;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border, #e2e8f0);
+      background: rgba(248, 250, 252, 0.7);
+      font-size: 12px;
+    }
+    .agent-picker-grid label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .btn-danger-soft {
+      background: #fef2f2;
+      color: #dc2626;
+      border: 1px solid #fecaca;
+    }
+    .btn-danger-soft:hover {
+      background: #fee2e2;
+    }
+  </style>
 </head>
 <body>
   <div class="ambient-glow" aria-hidden="true"></div>
@@ -28,7 +89,7 @@
           </span>
         </a>
 
-        <a href="#launch-mission" onclick="openModal('missionModal'); return false;" class="btn btn-gradient btn-full">
+        <a href="#launch-mission" onclick="openMissionModal(); return false;" class="btn btn-gradient btn-full">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="12" y1="5" x2="12" y2="19"></line>
             <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -164,7 +225,7 @@
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
         <button type="button" onclick="openModal('guideModal')" class="btn btn-ghost" style="min-height:40px;">How it works</button>
-        <a href="#launch-mission" onclick="openModal('missionModal'); return false;" class="btn btn-gradient">
+        <a href="#launch-mission" onclick="openMissionModal(); return false;" class="btn btn-gradient">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
           <span>Launch Mission</span>
         </a>
@@ -220,7 +281,7 @@
         <section aria-label="Quick Actions">
           <h2 class="section-title">Quick actions</h2>
           <div class="actions-grid">
-            <a href="#launch-mission" onclick="openModal('missionModal'); return false;" class="action-card">
+            <a href="#launch-mission" onclick="openMissionModal(); return false;" class="action-card">
               <span class="action-icon icon-indigo" aria-hidden="true">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
               </span>
@@ -277,105 +338,13 @@
 
           <div class="empty-running is-empty" id="emptyRunningBox">
             <p style="margin:0;">No running missions right now. Launch a mission and your agents will start working on it.</p>
-            <a href="#launch-mission" onclick="openModal('missionModal'); return false;" class="btn btn-gradient">Launch Mission</a>
+            <a href="#launch-mission" onclick="openMissionModal(); return false;" class="btn btn-gradient">Launch Mission</a>
           </div>
 
-          <ul class="mission-list" id="missionList">
-            <li class="mission-row" data-status="pending">
-              <div class="mission-info">
-                <span class="status-dot dot-pending" aria-hidden="true"></span>
-                <div class="mission-text">
-                  <h3 class="mission-title">Launch SEO &amp; Social Campaign</h3>
-                  <p class="mission-desc">Research keywords, draft blog outline, and generate short-form social hooks.</p>
-                </div>
-              </div>
-              <div class="mission-actions">
-                <span class="status-badge badge-pending">pending</span>
-                <a href="#launch-mission" onclick="openModal('missionModal'); return false;" class="btn btn-ghost">Open</a>
-              </div>
-            </li>
-            <li class="mission-row" data-status="pending">
-              <div class="mission-info">
-                <span class="status-dot dot-pending" aria-hidden="true"></span>
-                <div class="mission-text">
-                  <h3 class="mission-title">Launch SEO &amp; Social Campaign</h3>
-                  <p class="mission-desc">Research keywords, draft blog outline, and generate short-form social hooks.</p>
-                </div>
-              </div>
-              <div class="mission-actions">
-                <span class="status-badge badge-pending">pending</span>
-                <a href="#launch-mission" onclick="openModal('missionModal'); return false;" class="btn btn-ghost">Open</a>
-              </div>
-            </li>
-            <li class="mission-row" data-status="pending">
-              <div class="mission-info">
-                <span class="status-dot dot-pending" aria-hidden="true"></span>
-                <div class="mission-text">
-                  <h3 class="mission-title">Launch SEO &amp; Social Campaign</h3>
-                  <p class="mission-desc">Research keywords, draft blog outline, and generate short-form social hooks.</p>
-                </div>
-              </div>
-              <div class="mission-actions">
-                <span class="status-badge badge-pending">pending</span>
-                <a href="#launch-mission" onclick="openModal('missionModal'); return false;" class="btn btn-ghost">Open</a>
-              </div>
-            </li>
-            <li class="mission-row" data-status="awaiting_approval">
-              <div class="mission-info">
-                <span class="status-dot dot-await" aria-hidden="true"></span>
-                <div class="mission-text">
-                  <h3 class="mission-title">Craftloop Agency Launch</h3>
-                  <p class="mission-desc">Create full digital marketing and outbound acquisition campaign deliverables.</p>
-                </div>
-              </div>
-              <div class="mission-actions">
-                <span class="status-badge badge-await">awaiting_approval</span>
-                <a href="#review" onclick="openModal('missionModal'); return false;" class="btn btn-amber">Review</a>
-              </div>
-            </li>
-            <li class="mission-row" data-status="awaiting_approval">
-              <div class="mission-info">
-                <span class="status-dot dot-await" aria-hidden="true"></span>
-                <div class="mission-text">
-                  <h3 class="mission-title">Craftloop Agency Launch</h3>
-                  <p class="mission-desc">Create full digital marketing and outbound acquisition campaign deliverables.</p>
-                </div>
-              </div>
-              <div class="mission-actions">
-                <span class="status-badge badge-await">awaiting_approval</span>
-                <a href="#review" onclick="openModal('missionModal'); return false;" class="btn btn-amber">Review</a>
-              </div>
-            </li>
-            <li class="mission-row" data-status="awaiting_approval">
-              <div class="mission-info">
-                <span class="status-dot dot-await" aria-hidden="true"></span>
-                <div class="mission-text">
-                  <h3 class="mission-title">Craftloop Agency Launch</h3>
-                  <p class="mission-desc">Create full digital marketing and outbound acquisition campaign deliverables.</p>
-                </div>
-              </div>
-              <div class="mission-actions">
-                <span class="status-badge badge-await">awaiting_approval</span>
-                <a href="#review" onclick="openModal('missionModal'); return false;" class="btn btn-amber">Review</a>
-              </div>
-            </li>
-            <li class="mission-row" data-status="completed">
-              <div class="mission-info">
-                <span class="status-dot dot-done" aria-hidden="true"></span>
-                <div class="mission-text">
-                  <h3 class="mission-title">Craftloop Q4 Website &amp; AI Automation</h3>
-                  <p class="mission-desc">End-to-end positioning, landing page copy, email sequence, and executive report.</p>
-                </div>
-              </div>
-              <div class="mission-actions">
-                <span class="status-badge badge-done">completed</span>
-                <a href="#view" onclick="openModal('missionModal'); return false;" class="btn btn-ghost">View</a>
-              </div>
-            </li>
-          </ul>
+          <ul class="mission-list" id="missionList"></ul>
 
           <div class="panel-footer">
-            <span id="footerSummary">Showing 7 of 13 missions · <label for="f-all" style="color:var(--emerald);cursor:pointer;">View all</label></span>
+            <span id="footerSummary">Showing 0 of 0 missions · <label for="f-all" style="color:var(--emerald);cursor:pointer;">View all</label></span>
           </div>
         </section>
       </div>
@@ -390,10 +359,11 @@
           <h2 id="dTitle" style="margin:0;font-size:17px;">Mission Inspector</h2>
           <p id="dDesc" style="margin:4px 0 0;font-size:12px;color:var(--text-muted);"></p>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <a id="dReportBtn" href="#" target="_blank" class="btn btn-ghost">Client Report / PDF</a>
           <a id="dExportBtn" href="#" target="_blank" class="btn btn-ghost">Export .MD</a>
           <button type="button" onclick="triggerRunSelected()" class="btn btn-gradient" style="min-height:36px;">Run / Resume</button>
+          <button type="button" onclick="deleteMission(selectedId)" class="btn btn-danger-soft">Delete</button>
           <button type="button" onclick="closeModal('detailModal')" class="btn btn-ghost">Close</button>
         </div>
       </div>
@@ -410,7 +380,7 @@
 
       <div id="dFinalBox" class="trace-card hidden" style="border-color:#a7f3d0;">
         <strong id="dFinalTitle" style="color:var(--emerald-bright);font-size:12px;">EXECUTIVE DELIVERABLE • AGENT 10</strong>
-        <pre id="dFinalText" class="trace-pre"></pre>
+        <div id="dFinalText" class="md-render" style="margin-top:8px;"></div>
       </div>
 
       <div id="dExecList"></div>
@@ -457,7 +427,7 @@
       </ul>
 
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
-        <button type="button" onclick="closeGuide(); openModal('missionModal')" class="btn btn-gradient">Launch my first mission</button>
+        <button type="button" onclick="closeGuide(); openMissionModal()" class="btn btn-gradient">Launch my first mission</button>
       </div>
     </div>
   </div>
@@ -469,7 +439,7 @@
         <h2 style="margin:0;font-size:16px;">Launch New AI Mission</h2>
         <button type="button" onclick="closeModal('missionModal')" class="btn btn-ghost">Close</button>
       </div>
-      <p class="field-hint" style="margin:0 0 10px;">Start from a template or write your own. The 10 agents run one after another and take a few minutes. You approve before the final report is made.</p>
+      <p class="field-hint" style="margin:0 0 10px;">Start from a template or write your own. Paste a live URL in the brief if you want agents to read actual site copy instead of guessing.</p>
       <div class="template-chips" id="templateChips" aria-label="Mission templates"></div>
       <form id="taskForm" class="form-grid">
         <div>
@@ -482,12 +452,19 @@
         </div>
         <div>
           <label class="field-label" for="descInput">Objective &amp; Deliverables</label>
-          <textarea id="descInput" rows="3" class="field-input" required placeholder="Who is it for, what are you selling, which platform, what tone, what result do you want?"></textarea>
-          <p class="field-hint">Tip: the more specific the brief (audience, offer, tone), the better the result.</p>
+          <textarea id="descInput" rows="3" class="field-input" required placeholder="Include website URL (e.g. https://spendflow.in), audience, offer, platform, and tone..."></textarea>
+          <p class="field-hint">Tip: adding a live URL fetches real page text so agents never invent fake stats.</p>
         </div>
         <div>
           <label class="field-label" for="webhookInput">Webhook URL (Optional)</label>
           <input id="webhookInput" class="field-input" placeholder="https://hooks.slack.com/..." />
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <label class="field-label" style="margin:0;">Select Agents for This Mission</label>
+            <button type="button" onclick="toggleAllMissionAgents()" class="btn btn-ghost" style="padding:2px 8px;min-height:24px;font-size:11px;">Toggle All</button>
+          </div>
+          <div id="agentPickerGrid" class="agent-picker-grid"></div>
         </div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
           <button type="button" onclick="closeModal('missionModal')" class="btn btn-ghost">Cancel</button>
@@ -714,6 +691,34 @@
     let isDemoMode = false;
     let builtFilesCache = null;
 
+    const FALLBACK_AGENTS = [
+      { name: '01_intent_planner', step_order: 1, role_title: 'Intent & Strategy Planner' },
+      { name: '02_market_researcher', step_order: 2, role_title: 'Market & Audience Researcher' },
+      { name: '03_seo_strategist', step_order: 3, role_title: 'SEO & Search Strategist' },
+      { name: '04_content_architect', step_order: 4, role_title: 'Content Structure Architect' },
+      { name: '05_conversion_copywriter', step_order: 5, role_title: 'Conversion Copywriter' },
+      { name: '06_social_creator', step_order: 6, role_title: 'Short-Form Social Media Creator' },
+      { name: '07_email_marketer', step_order: 7, role_title: 'Email Lifecycle Marketer' },
+      { name: '08_qa_auditor', step_order: 8, role_title: 'QA & Brand Compliance Auditor' },
+    ];
+
+    function renderCleanMarkdown(rawText) {
+      if (!rawText) return '';
+      const noTables = String(rawText)
+        .split('\n')
+        .filter(line => !/^\s*\|?[\s:-]+\|[\s|:-]*$/.test(line))
+        .map(line => line.trim().startsWith('|')
+          ? '- ' + line.replace(/^\||\|$/g, '').split('|').map(s => s.trim()).filter(Boolean).join(' — ')
+          : line
+        )
+        .join('\n');
+
+      if (window.marked && window.DOMPurify) {
+        return DOMPurify.sanitize(marked.parse(noTables));
+      }
+      return noTables.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+    }
+
     function openModal(id) {
       const el = document.getElementById(id);
       if (el) el.classList.remove('hidden');
@@ -725,6 +730,31 @@
       if (window.location.hash) {
         history.replaceState(null, '', window.location.pathname);
       }
+    }
+
+    function renderMissionAgentPicker() {
+      const grid = document.getElementById('agentPickerGrid');
+      if (!grid) return;
+      const source = (studioCache && studioCache.length)
+        ? studioCache.filter(a => a.step_order <= 8)
+        : FALLBACK_AGENTS;
+      grid.innerHTML = source.map(a => `
+        <label>
+          <input type="checkbox" name="selected_agents" value="${a.name}" checked />
+          <span>0${a.step_order} • ${a.role_title}</span>
+        </label>
+      `).join('');
+    }
+
+    function toggleAllMissionAgents() {
+      const boxes = Array.from(document.querySelectorAll('input[name="selected_agents"]'));
+      const allChecked = boxes.every(b => b.checked);
+      boxes.forEach(b => { b.checked = !allChecked; });
+    }
+
+    function openMissionModal() {
+      renderMissionAgentPicker();
+      openModal('missionModal');
     }
 
     const _origFetch = window.fetch.bind(window);
@@ -816,7 +846,7 @@
         ]);
         if (tRes.ok) {
           tasksCache = await tRes.json();
-          if (tasksCache.length) renderLiveMissions(tasksCache);
+          renderLiveMissions(tasksCache);
         }
         if (bRes.ok) {
           const brands = await bRes.json();
@@ -834,6 +864,7 @@
         if (aRes.ok) {
           studioCache = await aRes.json();
           document.getElementById('navAgentCount').textContent = studioCache.filter(a => a.is_active).length;
+          renderMissionAgentPicker();
         }
         if (mRes.ok) {
           const m = await mRes.json();
@@ -876,26 +907,44 @@
         return { dot: 'dot-pending', badge: 'badge-pending', btn: 'btn-ghost', cta: 'Open', filter: 'pending' };
       };
 
-      const visible = items.slice(0, 10);
-      document.getElementById('missionList').innerHTML = visible.map(t => {
-        const m = mapStatus(t.status);
-        return `
-          <li class="mission-row" data-status="${m.filter}">
-            <div class="mission-info">
-              <span class="status-dot ${m.dot}" aria-hidden="true"></span>
-              <div class="mission-text">
-                <h3 class="mission-title">${t.title}</h3>
-                <p class="mission-desc">${t.description}</p>
-              </div>
-            </div>
-            <div class="mission-actions">
-              <span class="status-badge ${m.badge}">${t.status}</span>
-              <a href="#mission-${t.id}" onclick="inspectMission('${t.id}'); return false;" class="btn ${m.btn}">${m.cta}</a>
-            </div>
-          </li>`;
-      }).join('');
+      const visible = items.slice(0, 15);
+      document.getElementById('missionList').innerHTML = visible.length
+        ? visible.map(t => {
+            const m = mapStatus(t.status);
+            return `
+              <li class="mission-row" data-status="${m.filter}">
+                <div class="mission-info">
+                  <span class="status-dot ${m.dot}" aria-hidden="true"></span>
+                  <div class="mission-text">
+                    <h3 class="mission-title">${t.title}</h3>
+                    <p class="mission-desc">${t.description}</p>
+                  </div>
+                </div>
+                <div class="mission-actions">
+                  <span class="status-badge ${m.badge}">${t.status}</span>
+                  <a href="#mission-${t.id}" onclick="inspectMission('${t.id}'); return false;" class="btn ${m.btn}">${m.cta}</a>
+                  <button type="button" onclick="deleteMission('${t.id}')" class="btn btn-danger-soft" title="Delete mission">Delete</button>
+                </div>
+              </li>`;
+          }).join('')
+        : '<li class="mission-row"><div class="mission-info"><div class="mission-text"><h3 class="mission-title">No missions yet</h3><p class="mission-desc">Click "Launch Mission" to run your AI agents.</p></div></div></li>';
 
       document.getElementById('footerSummary').innerHTML = `Showing ${visible.length} of ${total} missions · <label for="f-all" style="color:var(--emerald);cursor:pointer;">View all</label>`;
+    }
+
+    async function deleteMission(taskId) {
+      if (!taskId) return;
+      if (!confirm('Delete this mission and all its agent outputs permanently?')) return;
+      const res = await fetch(`${API}/tasks/${taskId}`, { method: 'DELETE' });
+      if (res.ok) {
+        if (selectedId === taskId) {
+          selectedId = null;
+          closeModal('detailModal');
+        }
+        await syncAll();
+      } else {
+        alert('Could not delete mission. Please try again.');
+      }
     }
 
     async function inspectMission(id) {
@@ -919,7 +968,7 @@
         const ft = document.getElementById('dFinalTitle');
         ft.textContent = failed ? 'WHAT HAPPENED • PRESS RUN / RESUME TO CONTINUE' : 'EXECUTIVE DELIVERABLE • AGENT 10';
         ft.style.color = failed ? 'var(--rose)' : 'var(--emerald-bright)';
-        document.getElementById('dFinalText').textContent = t.final_output;
+        document.getElementById('dFinalText').innerHTML = renderCleanMarkdown(t.final_output);
         finalBox.classList.remove('hidden');
       } else {
         finalBox.classList.add('hidden');
@@ -927,8 +976,12 @@
 
       const sorted = (t.executions || []).sort((a, b) => a.step_order - b.step_order);
       document.getElementById('dExecList').innerHTML = sorted.length
-        ? sorted.map(e => `<div class="trace-card"><strong>0${e.step_order} • ${(e.output_payload?.role || e.agent_name)}</strong><pre class="trace-pre">${e.output_payload?.response || 'Running...'}</pre></div>`).join('')
-        : '<p style="color:var(--text-muted);font-size:13px;">Click "Run / Resume" to start the 10-agent pipeline.</p>';
+        ? sorted.map(e => `
+            <div class="trace-card">
+              <strong>0${e.step_order} • ${(e.output_payload?.role || e.agent_name)}</strong>
+              <div class="md-render" style="margin-top:8px;">${e.output_payload?.response ? renderCleanMarkdown(e.output_payload.response) : '<em>Running...</em>'}</div>
+            </div>`).join('')
+        : '<p style="color:var(--text-muted);font-size:13px;">Click "Run / Resume" to start the agent pipeline.</p>';
     }
 
     async function triggerRunSelected() {
@@ -1103,6 +1156,15 @@
 
     document.getElementById('taskForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const selectedAgents = Array.from(
+        document.querySelectorAll('input[name="selected_agents"]:checked')
+      ).map(cb => cb.value);
+
+      if (!selectedAgents.length) {
+        alert('Please select at least 1 agent to run.');
+        return;
+      }
+
       const res = await fetch(`${API}/tasks`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1111,6 +1173,7 @@
           description: document.getElementById('descInput').value.trim(),
           brand_id: document.getElementById('brandSelect').value || null,
           webhook_url: document.getElementById('webhookInput').value.trim() || null,
+          selected_agents: selectedAgents,
         })
       });
       const task = await res.json();
@@ -1188,6 +1251,7 @@
       });
     }
     renderTemplateChips();
+    renderMissionAgentPicker();
 
     function closeGuide() {
       try { localStorage.setItem('craftloop_guide_seen', '1'); } catch (e) {}
@@ -1206,7 +1270,7 @@
       const tRes = await fetch(`${API}/tasks?limit=50`);
       if (tRes.ok) {
         tasksCache = await tRes.json();
-        if (tasksCache.length) renderLiveMissions(tasksCache);
+        renderLiveMissions(tasksCache);
       }
     }
 
@@ -1214,12 +1278,10 @@
       if (document.hidden) return;
       if (!document.getElementById('pinLockModal').classList.contains('hidden')) return;
       const ACTIVE = ['running', 'queued', 'approved_to_finalize'];
-      // 15 min se update nahi hua to mission 'stuck' maano, uske liye polling mat karo
       const STALE_MS = 15 * 60 * 1000;
       const isLive = t => ACTIVE.includes(t.status) && (Date.now() - new Date(t.updated_at).getTime()) < STALE_MS;
       const hasActiveMission = tasksCache.some(isLive);
       const selectedTask = tasksCache.find(t => t.id === selectedId);
-      // detail modal tabhi poll ho jab wo mission abhi chal raha ho (completed/awaiting par band)
       const detailOpen = selectedId && selectedTask && isLive(selectedTask) && !document.getElementById('detailModal').classList.contains('hidden');
       if (hasActiveMission || detailOpen) {
         refreshTasksOnly();
@@ -1229,6 +1291,3 @@
   </script>
 </body>
 </html>
-
-
-
