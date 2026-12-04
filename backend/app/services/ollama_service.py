@@ -25,15 +25,14 @@ class OllamaService:
                 "Content-Type": "application/json",
             }
             payload = {
-                "model": "openrouter/free",
-                "messages": [
-                    {"role": "system", "content": clean_system},
-                    {"role": "user", "content": user_prompt},
-                ],
-                "reasoning": {"exclude": True},
-                "max_tokens": max(max_tokens, 600),
-                "temperature": 0.4,
-            }
+    "model": "openrouter/free",
+    "messages": [
+        {"role": "system", "content": clean_system},
+        {"role": "user", "content": user_prompt},
+    ],
+    "max_tokens": max(max_tokens, 600),
+    "temperature": 0.4,
+}
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 response = await client.post(
                     "https://openrouter.ai/api/v1/chat/completions",
