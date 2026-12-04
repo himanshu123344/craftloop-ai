@@ -1,4 +1,4 @@
-﻿from functools import lru_cache
+from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,7 +13,10 @@ class Settings(BaseSettings):
     OLLAMA_MODEL: str = "qwen3:1.7b"
     OLLAMA_TIMEOUT: int = 180
     AGENCY_ACCESS_PIN: str = ""
-    GEMINI_API_KEY: str = "AQ.Ab8RN6KShsJx-APQj1lBe8fLdHENlYSUO9q23beY64y7SK-FGw"
+    GEMINI_API_KEY: str = ""
+    OPENROUTER_API_KEY: str = ""
+    OPENROUTER_MODEL: str = "openrouter/free"
+    LLM_MAX_RETRIES: int = 3
 
     model_config = SettingsConfigDict(
         env_file=".env",
