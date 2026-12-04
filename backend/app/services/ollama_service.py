@@ -8,7 +8,7 @@ class OllamaService:
         self.base_url = settings.OLLAMA_BASE_URL.rstrip("/")
         self.model = settings.OLLAMA_MODEL
         self.timeout = settings.OLLAMA_TIMEOUT
-        self.openrouter_api_key = os.getenv("OPENROUTER_API_KEY", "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")
+        self.openrouter_api_key = os.getenv("OPENROUTER_API_KEY", OPENROUTER_API_KEY_NEW)
 
     async def generate(self, system_prompt: str, user_prompt: str, max_tokens: int = 350) -> str:
         # Render / Cloud par OPENROUTER_API_KEY se free model chalega
