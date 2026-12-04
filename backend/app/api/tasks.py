@@ -1,4 +1,4 @@
-﻿from datetime import datetime, timezone
+from datetime import datetime, timezone
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
@@ -76,6 +76,7 @@ async def create_task(payload: TaskCreate, db: AsyncSession = Depends(get_db)):
         description=payload.description,
         brand_id=payload.brand_id or None,
         webhook_url=payload.webhook_url or None,
+        selected_agents=payload.selected_agents or [],
         status="pending",
     )
     db.add(task)
