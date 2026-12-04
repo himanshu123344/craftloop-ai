@@ -1,11 +1,40 @@
-﻿import time
-from sqlalchemy import select
+import logging
+import time
+from sqlalchemy import delete, select
 from app.database.session import AsyncSessionLocal
 from app.models.domain import BrandProfile, Task, AgentExecution, Approval
 from app.agents.registry import get_effective_pipeline
 from app.services.ollama_service import ollama_service
 from app.services.scheduler_service import dispatch_webhook
 from app.tools.web_search import search_web_snippets
+
+logger = logging.getLogger("craftloop.pipeline")
+
+# How much previous-agent text each step may see (characters).
+ENTRY_CAP = 2500          # per previous output
+CONTEXT_BUDGET = 9000     # normal steps: newest outputs first, within this budget
+FINAL_BUDGET = 22000      # step 10 needs to see EVERYTHING
+
+
+def build_context(history: list[str], budget: int, entry_cap: int = ENTRY_CAP) -> str:
+    """Always keep the task brief (first entry) + as many of the newest outputs as fit."""
+    if not history:
+        return ""
+    head_parts, rest = [history[0]], history[1:]
+    if rest and rest[0].startswith("[Saved Brand Memory]"):
+        head_parts.append(rest[0])
+        rest = rest[1:]
+    head = "\n\n".join(head_parts)
+    kept: list[str] = []
+    used = len(head)
+    for entry in reversed(rest):
+        chunk = entry if len(entry) <= entry_cap else entry[:entry_cap] + "\n...[trimmed]"
+        if used + len(chunk) > budget:
+            break
+        kept.append(chunk)
+        used += len(chunk)
+    kept.reverse()
+    return "\n\n".join([head] + kept)
 
 
 async def run_agent_pipeline(task_id: str) -> None:
@@ -37,7 +66,11 @@ async def run_agent_pipeline(task_id: str) -> None:
         completed_execs = list(exec_res.scalars().all())
         completed_steps = {e.step_order for e in completed_execs}
 
-        is_finalizing = task.status == "approved_to_finalize"
+        approved_res = await db.execute(
+            select(Approval.id).where(Approval.task_id == task.id, Approval.status == "approved")
+        )
+        # approved once => finalizing, even if the server restarted and status was reset
+        is_finalizing = task.status == "approved_to_finalize" or approved_res.first() is not None
         task.status = "running"
         await db.commit()
 
@@ -49,6 +82,9 @@ async def run_agent_pipeline(task_id: str) -> None:
                 role = prev.output_payload.get("role", prev.agent_name)
                 context_history.append(f"[{role}]:\n{prev.output_payload['response']}")
 
+        current_exec_id = None
+        last_output = ""
+        current_step = None
         try:
             for spec in pipeline:
                 if not spec.is_active and spec.step_order not in (9, 10):
@@ -64,7 +100,10 @@ async def run_agent_pipeline(task_id: str) -> None:
                     snippets = await search_web_snippets(query)
                     web_intel = f"\nLive Web Intelligence:\n{snippets}\n"
 
-                recent_context = "\n\n".join(context_history[-4:])
+                if spec.step_order == 10:
+                    recent_context = build_context(context_history, FINAL_BUDGET)
+                else:
+                    recent_context = build_context(context_history, CONTEXT_BUDGET)
                 user_prompt = (
                     f"Project Goal: {task.title}\n"
                     f"Details: {task.description}\n"
@@ -88,6 +127,7 @@ async def run_agent_pipeline(task_id: str) -> None:
                 db.add(execution)
                 await db.commit()
                 await db.refresh(execution)
+                current_exec_id, current_step = execution.id, spec.step_order
 
                 t0 = time.perf_counter()
                 output_text = await ollama_service.generate(
@@ -101,6 +141,7 @@ async def run_agent_pipeline(task_id: str) -> None:
                 await db.commit()
 
                 context_history.append(f"[{spec.role_title}]:\n{output_text}")
+                last_output = output_text
 
                 if spec.step_order == 9:
                     approval = Approval(
@@ -115,7 +156,7 @@ async def run_agent_pipeline(task_id: str) -> None:
                     await db.commit()
                     return
 
-            task.final_output = context_history[-1] if context_history else ""
+            task.final_output = last_output or (context_history[-1] if context_history else "")
             task.status = "completed"
             await db.commit()
 
@@ -131,6 +172,20 @@ async def run_agent_pipeline(task_id: str) -> None:
                 )
 
         except Exception as exc:
+            logger.exception("Pipeline failed for task %s", task_id)
+            await db.rollback()
+            # remove the half-finished step so "Run / Resume" starts it cleanly (no duplicates)
+            if current_exec_id is not None:
+                await db.execute(
+                    delete(AgentExecution).where(
+                        AgentExecution.id == current_exec_id, AgentExecution.status == "running"
+                    )
+                )
+            task = (await db.execute(select(Task).where(Task.id == task_id))).scalar_one()
             task.status = "failed"
-            task.final_output = f"Pipeline error: {exc}"
+            step = f" at step {current_step}" if current_step is not None else ""
+            task.final_output = (
+                f"Pipeline stopped{step}: {exc}\n\n"
+                "Your completed steps are saved. Click 'Run / Resume' to continue from where it stopped."
+            )
             await db.commit()
