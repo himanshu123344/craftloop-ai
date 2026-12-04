@@ -1,4 +1,5 @@
-﻿import secrets
+import logging
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, Request
@@ -6,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from sqlalchemy import delete, select
 
 from app.core.config import settings
 from app.api.health import router as health_router
@@ -14,10 +16,40 @@ from app.api.agents import router as agents_router
 from app.api.studio_extras import router as extras_router
 from app.api.web_builder import router as web_builder_router
 from app.services.scheduler_service import start_scheduler, stop_scheduler
+from app.database.session import AsyncSessionLocal
+from app.models.domain import AgentExecution, Task
+
+logger = logging.getLogger("craftloop.startup")
+
+
+async def recover_interrupted_missions() -> None:
+    """Missions left 'running'/'queued' by a restart/redeploy would show as running forever.
+    Mark them failed (completed steps are kept) so the user can click Run / Resume."""
+    try:
+        async with AsyncSessionLocal() as db:
+            res = await db.execute(select(Task).where(Task.status.in_(["running", "queued"])))
+            stuck = list(res.scalars().all())
+            for task in stuck:
+                await db.execute(
+                    delete(AgentExecution).where(
+                        AgentExecution.task_id == task.id, AgentExecution.status == "running"
+                    )
+                )
+                task.status = "failed"
+                task.final_output = (
+                    "This mission was interrupted by a server restart. "
+                    "Your completed steps are saved - click 'Run / Resume' to continue."
+                )
+            if stuck:
+                await db.commit()
+                logger.warning("Recovered %s interrupted mission(s)", len(stuck))
+    except Exception:
+        logger.exception("Could not recover interrupted missions (continuing startup)")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await recover_interrupted_missions()
     start_scheduler()
     yield
     stop_scheduler()
