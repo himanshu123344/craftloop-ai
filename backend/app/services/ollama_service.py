@@ -1,3 +1,4 @@
+import asyncio
 import os
 import re
 import httpx
@@ -55,18 +56,26 @@ class OllamaService:
                 "max_tokens": max(max_tokens, 600),
                 "temperature": 0.3,
             }
+
             async with httpx.AsyncClient(timeout=self.timeout) as client:
-                response = await client.post(
-                    "https://openrouter.ai/api/v1/chat/completions",
-                    headers=headers,
-                    json=payload,
-                )
-                response.raise_for_status()
-                data = response.json()
-                message = data.get("choices", [{}])[0].get("message", {})
-                content = message.get("content") or ""
-                content = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()
-                return content or "Deliverable generated."
+                for attempt in range(4):
+                    response = await client.post(
+                        "https://openrouter.ai/api/v1/chat/completions",
+                        headers=headers,
+                        json=payload,
+                    )
+                    if response.status_code == 429 and attempt < 3:
+                        retry_after = int(response.headers.get("Retry-After", 0))
+                        wait_sec = max(retry_after, 6 * (attempt + 1))
+                        await asyncio.sleep(wait_sec)
+                        continue
+
+                    response.raise_for_status()
+                    data = response.json()
+                    message = data.get("choices", [{}])[0].get("message", {})
+                    content = message.get("content") or ""
+                    content = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()
+                    return content or "Deliverable generated."
 
         payload = {
             "model": self.model,
