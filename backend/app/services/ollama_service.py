@@ -10,7 +10,7 @@ class OllamaService:
         self.base_url = settings.OLLAMA_BASE_URL.rstrip("/")
         self.model = settings.OLLAMA_MODEL
         self.timeout = settings.OLLAMA_TIMEOUT
-        self.gemini_api_key = os.getenv("GEMINI_API_KEY", "AQ.Ab8RN6KShsJx-APQj1lBe8fLdHENlYSUO9q23beY64y7SK-FGw")
+        self.gemini_api_key = os.getenv("GEMINI_API_KEY", "AQ.Ab8RN6KP82McF3qNEdEXREwikj9FgB7pQnIi_YWNBNkNyWfZng")
 
     async def generate(self, system_prompt: str, user_prompt: str, max_tokens: int = 350) -> str:
         # Render / Cloud par GEMINI_API_KEY set hone par Gemini use karega
