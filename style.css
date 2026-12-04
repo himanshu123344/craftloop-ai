@@ -1,4 +1,4 @@
-﻿/* =========================================================
+/* =========================================================
    1. SPENDFLOW LIGHT THEME TOKENS
    ========================================================= */
 :root {
@@ -821,3 +821,23 @@ html, body {
   }
 }
 
+
+
+/* ---- How it works guide, templates, hints ---- */
+.guide-lead { font-size: 14px; color: var(--text-muted); margin: 0 0 16px; line-height: 1.55; }
+.guide-steps { display: grid; gap: 10px; }
+.guide-step { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.guide-step strong { font-size: 14px; }
+.guide-step p { margin: 3px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+.guide-num { flex: 0 0 28px; height: 28px; border-radius: 50%; background: var(--grad-primary); color: #fff; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+.guide-sub { font-size: 14px; margin: 20px 0 8px; }
+.guide-team { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.guide-team div { padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 12.5px; }
+.guide-team b { display: block; font-size: 13px; }
+.guide-team span { color: var(--text-muted); }
+.guide-tips { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text-muted); line-height: 1.65; }
+.guide-tips code { background: var(--surface-hover); padding: 1px 6px; border-radius: 6px; font-size: 12px; }
+.template-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.template-chip { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-primary); border-radius: 999px; padding: 6px 12px; font-size: 12.5px; cursor: pointer; transition: all .15s; }
+.template-chip:hover { border-color: var(--emerald); background: #ecfdf5; color: var(--emerald-deep); }
+.field-hint { font-size: 12px; color: var(--text-muted); margin: 4px 0 0; }
