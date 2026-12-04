@@ -11,7 +11,6 @@ class OllamaService:
         self.openrouter_api_key = os.getenv("OPENROUTER_API_KEY", "").strip()
 
     async def generate(self, system_prompt: str, user_prompt: str, max_tokens: int = 350) -> str:
-        # Render / Cloud par OPENROUTER_API_KEY se free model chalega
         if self.openrouter_api_key:
             headers = {
                 "Authorization": f"Bearer {self.openrouter_api_key}",
@@ -23,7 +22,7 @@ class OllamaService:
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt},
                 ],
-                "max_tokens": max_tokens,
+                "max_tokens": max(max_tokens, 1000),
                 "temperature": 0.4,
             }
             async with httpx.AsyncClient(timeout=self.timeout) as client:
@@ -34,9 +33,10 @@ class OllamaService:
                 )
                 response.raise_for_status()
                 data = response.json()
-                return data["choices"][0]["message"]["content"].strip()
+                message = data["choices"][0]["message"]
+                content = message.get("content") or message.get("reasoning") or ""
+                return content.strip()
 
-        # Local machine par purana Ollama fallback
         payload = {
             "model": self.model,
             "messages": [
@@ -54,7 +54,7 @@ class OllamaService:
             response = await client.post(f"{self.base_url}/api/chat", json=payload)
             response.raise_for_status()
             data = response.json()
-            return data.get("message", {}).get("content", "").strip()
+            return (data.get("message", {}).get("content") or "").strip()
 
 
 ollama_service = OllamaService()
