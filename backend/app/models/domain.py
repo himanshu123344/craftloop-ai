@@ -1,4 +1,4 @@
-﻿import uuid
+import uuid
 from datetime import datetime, timezone
 from sqlalchemy import String, Text, DateTime, ForeignKey, Integer, JSON, Boolean
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -44,6 +44,7 @@ class Task(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(50), default="pending", index=True)
     webhook_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    selected_agents: Mapped[list[str] | None] = mapped_column(JSON, nullable=True, default=list)
     final_output: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
@@ -51,7 +52,7 @@ class Task(Base):
     brand: Mapped["BrandProfile | None"] = relationship()
     executions: Mapped[list["AgentExecution"]] = relationship(back_populates="task", cascade="all, delete-orphan")
     approvals: Mapped[list["Approval"]] = relationship(back_populates="task", cascade="all, delete-orphan")
-    selected_agents = Column(JSON, nullable=True, default=list)
+
 
 class AgentExecution(Base):
     __tablename__ = "agent_executions"
