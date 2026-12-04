@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -1122,7 +1122,10 @@
       if (document.hidden) return;
       if (!document.getElementById('pinLockModal').classList.contains('hidden')) return;
       const hasActiveMission = tasksCache.some(t => ['running', 'queued', 'approved_to_finalize'].includes(t.status));
-      const detailOpen = selectedId && !document.getElementById('detailModal').classList.contains('hidden');
+      const ACTIVE = ['running', 'queued', 'approved_to_finalize'];
+      const selectedTask = tasksCache.find(t => t.id === selectedId);
+      // detail modal tabhi poll ho jab wo mission abhi chal raha ho (completed/awaiting par band)
+      const detailOpen = selectedId && selectedTask && ACTIVE.includes(selectedTask.status) && !document.getElementById('detailModal').classList.contains('hidden');
       if (hasActiveMission || detailOpen) {
         refreshTasksOnly();
         if (detailOpen) inspectMission(selectedId);
@@ -1131,6 +1134,3 @@
   </script>
 </body>
 </html>
-
-
-
