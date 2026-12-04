@@ -162,10 +162,13 @@
           <h1 class="page-title">Dashboard</h1>
           <p class="page-subtitle">Your missions and agents at a glance</p>
         </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+        <button type="button" onclick="openModal('guideModal')" class="btn btn-ghost" style="min-height:40px;">How it works</button>
         <a href="#launch-mission" onclick="openModal('missionModal'); return false;" class="btn btn-gradient">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
           <span>Launch Mission</span>
         </a>
+        </div>
       </header>
 
       <div class="content-wrap">
@@ -397,7 +400,7 @@
 
       <div id="dApprovalBox" class="attention-banner hidden" style="margin-bottom:14px;">
         <div class="attention-left">
-          <span id="dApprovalText">Human-in-the-Loop Gatekeeper: Ready for sign-off.</span>
+          <span id="dApprovalText">Your sign-off is needed. Read Agent 09's verdict in the list below, then Approve to generate the final report or Reject.</span>
         </div>
         <div style="display:flex;gap:8px;">
           <button type="button" onclick="resolveMissionApproval('rejected')" class="btn btn-ghost">Reject</button>
@@ -406,11 +409,56 @@
       </div>
 
       <div id="dFinalBox" class="trace-card hidden" style="border-color:#a7f3d0;">
-        <strong style="color:var(--emerald-bright);font-size:12px;">EXECUTIVE DELIVERABLE • AGENT 10</strong>
+        <strong id="dFinalTitle" style="color:var(--emerald-bright);font-size:12px;">EXECUTIVE DELIVERABLE • AGENT 10</strong>
         <pre id="dFinalText" class="trace-pre"></pre>
       </div>
 
       <div id="dExecList"></div>
+    </div>
+  </div>
+
+  <!-- How it works Modal -->
+  <div id="guideModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2 style="margin:0;font-size:17px;">How Craftloop AI works</h2>
+        <button type="button" onclick="closeGuide()" class="btn btn-ghost">Close</button>
+      </div>
+      <p class="guide-lead">Craftloop is a team of 10 AI specialists that works like a small marketing agency. You describe a goal, they do the work one after another, you approve it, and you get a client-ready report.</p>
+
+      <div class="guide-steps">
+        <div class="guide-step"><span class="guide-num">1</span><div><strong>Add your brand (optional, 1 min)</strong><p>Open <em>Brand Vault</em> and save the brand name, audience and tone of voice. Every mission then writes in that voice.</p></div></div>
+        <div class="guide-step"><span class="guide-num">2</span><div><strong>Launch a mission</strong><p>Click <em>Launch Mission</em>, pick a ready-made template (or write your own goal) and press Create. No technical setup needed.</p></div></div>
+        <div class="guide-step"><span class="guide-num">3</span><div><strong>The 10 agents work in order</strong><p>Each agent reads what the previous one wrote and adds its part. You can watch live progress. A mission takes a few minutes.</p></div></div>
+        <div class="guide-step"><span class="guide-num">4</span><div><strong>You approve (Agent 09)</strong><p>The pipeline pauses. Agent 09 gives a verdict, quality scores and fixes. You read it and press <em>Approve &amp; Finalize</em> or <em>Reject</em>.</p></div></div>
+        <div class="guide-step"><span class="guide-num">5</span><div><strong>Get the final report</strong><p>After approval, Agent 10 compiles everything. Use <em>Client Report / PDF</em> to print or send it, or <em>Export .MD</em> to edit it.</p></div></div>
+      </div>
+
+      <h3 class="guide-sub">Meet the team</h3>
+      <div class="guide-team">
+        <div><b>01 Strategy Planner</b><span>Turns your goal into objectives and KPIs</span></div>
+        <div><b>02 Market Researcher</b><span>Finds customer problems and angles</span></div>
+        <div><b>03 SEO Strategist</b><span>Picks keywords people really search</span></div>
+        <div><b>04 Content Architect</b><span>Plans the page structure</span></div>
+        <div><b>05 Copywriter</b><span>Writes headlines and offers</span></div>
+        <div><b>06 Social Creator</b><span>Reels hooks, captions, 5-day plan</span></div>
+        <div><b>07 Email Marketer</b><span>3-email nurture sequence</span></div>
+        <div><b>08 QA Auditor</b><span>Checks quality and risky claims</span></div>
+        <div><b>09 Approval Reviewer</b><span>Scores the work, asks for your sign-off</span></div>
+        <div><b>10 Report Writer</b><span>Builds the final client report</span></div>
+      </div>
+
+      <h3 class="guide-sub">Good to know</h3>
+      <ul class="guide-tips">
+        <li><b>Status words:</b> <code>running</code> = agents are working, <code>awaiting_approval</code> = your turn, <code>completed</code> = report ready, <code>failed</code> = stopped (press <em>Run / Resume</em>, finished steps are kept).</li>
+        <li><b>AI can make mistakes.</b> Always read the output and verify any claim or number before sending it to a client.</li>
+        <li><b>Better brief = better result.</b> Mention the audience, the offer, the platform and the tone.</li>
+        <li><b>Autopilot</b> repeats a mission on a schedule (for example weekly content).</li>
+      </ul>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+        <button type="button" onclick="closeGuide(); openModal('missionModal')" class="btn btn-gradient">Launch my first mission</button>
+      </div>
     </div>
   </div>
 
@@ -421,6 +469,8 @@
         <h2 style="margin:0;font-size:16px;">Launch New AI Mission</h2>
         <button type="button" onclick="closeModal('missionModal')" class="btn btn-ghost">Close</button>
       </div>
+      <p class="field-hint" style="margin:0 0 10px;">Start from a template or write your own. The 10 agents run one after another and take a few minutes. You approve before the final report is made.</p>
+      <div class="template-chips" id="templateChips" aria-label="Mission templates"></div>
       <form id="taskForm" class="form-grid">
         <div>
           <label class="field-label" for="brandSelect">Brand Memory Profile (Optional)</label>
@@ -432,7 +482,8 @@
         </div>
         <div>
           <label class="field-label" for="descInput">Objective &amp; Deliverables</label>
-          <textarea id="descInput" rows="3" class="field-input" required placeholder="Describe campaign goals and deliverables..."></textarea>
+          <textarea id="descInput" rows="3" class="field-input" required placeholder="Who is it for, what are you selling, which platform, what tone, what result do you want?"></textarea>
+          <p class="field-hint">Tip: the more specific the brief (audience, offer, tone), the better the result.</p>
         </div>
         <div>
           <label class="field-label" for="webhookInput">Webhook URL (Optional)</label>
@@ -864,6 +915,10 @@
 
       const finalBox = document.getElementById('dFinalBox');
       if (t.final_output) {
+        const failed = t.status === 'failed';
+        const ft = document.getElementById('dFinalTitle');
+        ft.textContent = failed ? 'WHAT HAPPENED • PRESS RUN / RESUME TO CONTINUE' : 'EXECUTIVE DELIVERABLE • AGENT 10';
+        ft.style.color = failed ? 'var(--rose)' : 'var(--emerald-bright)';
         document.getElementById('dFinalText').textContent = t.final_output;
         finalBox.classList.remove('hidden');
       } else {
@@ -1106,6 +1161,43 @@
       else if (h === '#telemetry') openTelemetryModal();
       else if (h === '#agency-branding') openBrandingModal();
     }
+
+    const MISSION_TEMPLATES = [
+      { label: 'Instagram launch plan', title: 'Instagram Launch Plan', desc: 'Create a 5-day Instagram launch campaign for [your product/brand]. Audience: [who they are]. Tone: [friendly / premium / fun]. Include post ideas, Reels hooks, captions and hashtags.' },
+      { label: 'Website copy + SEO', title: 'Website Copy & SEO Plan', desc: 'Write homepage copy and an SEO keyword plan for [business name], a [type of business] in [city/market]. Audience: [who]. Main offer: [what you sell]. Goal: more enquiries.' },
+      { label: 'Lead generation', title: 'Lead Generation Campaign', desc: 'Build a lead generation plan for [business] targeting [ideal customer]. Include a landing page outline, LinkedIn/WhatsApp outreach messages and a 3-email follow-up sequence.' },
+      { label: 'Product launch', title: 'Product Launch Campaign', desc: 'Plan the launch of [product]. Price: [price]. Audience: [who]. Include positioning, launch-week social posts, an announcement email sequence and a landing page headline set.' },
+      { label: 'Local business marketing', title: 'Local Business Marketing Plan', desc: 'Create a 30-day marketing plan for a local [salon / clinic / cafe / coaching centre] in [city]. Include social content, Google Business tips, offers and simple email/WhatsApp messages.' },
+    ];
+
+    function renderTemplateChips() {
+      const box = document.getElementById('templateChips');
+      if (!box) return;
+      box.innerHTML = '';
+      MISSION_TEMPLATES.forEach(tpl => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'template-chip';
+        b.textContent = tpl.label;
+        b.addEventListener('click', () => {
+          document.getElementById('titleInput').value = tpl.title;
+          document.getElementById('descInput').value = tpl.desc;
+          document.getElementById('descInput').focus();
+        });
+        box.appendChild(b);
+      });
+    }
+    renderTemplateChips();
+
+    function closeGuide() {
+      try { localStorage.setItem('craftloop_guide_seen', '1'); } catch (e) {}
+      closeModal('guideModal');
+    }
+    (function firstVisitGuide() {
+      let seen = false;
+      try { seen = localStorage.getItem('craftloop_guide_seen') === '1'; } catch (e) {}
+      if (!seen) setTimeout(() => openModal('guideModal'), 600);
+    })();
 
     window.addEventListener('hashchange', handleHashRoute);
     syncAll().then(handleHashRoute);
