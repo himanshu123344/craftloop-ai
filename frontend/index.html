@@ -1121,16 +1121,22 @@
     setInterval(() => {
       if (document.hidden) return;
       if (!document.getElementById('pinLockModal').classList.contains('hidden')) return;
-      const hasActiveMission = tasksCache.some(t => ['running', 'queued', 'approved_to_finalize'].includes(t.status));
       const ACTIVE = ['running', 'queued', 'approved_to_finalize'];
+      // 15 min se update nahi hua to mission 'stuck' maano, uske liye polling mat karo
+      const STALE_MS = 15 * 60 * 1000;
+      const isLive = t => ACTIVE.includes(t.status) && (Date.now() - new Date(t.updated_at).getTime()) < STALE_MS;
+      const hasActiveMission = tasksCache.some(isLive);
       const selectedTask = tasksCache.find(t => t.id === selectedId);
       // detail modal tabhi poll ho jab wo mission abhi chal raha ho (completed/awaiting par band)
-      const detailOpen = selectedId && selectedTask && ACTIVE.includes(selectedTask.status) && !document.getElementById('detailModal').classList.contains('hidden');
+      const detailOpen = selectedId && selectedTask && isLive(selectedTask) && !document.getElementById('detailModal').classList.contains('hidden');
       if (hasActiveMission || detailOpen) {
         refreshTasksOnly();
         if (detailOpen) inspectMission(selectedId);
       }
-    }, 5000);
+    }, 10000);
   </script>
 </body>
 </html>
+
+
+
