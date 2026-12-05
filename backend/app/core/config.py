@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     OPENROUTER_API_KEY: str = ""
     OPENROUTER_MODEL: str = "openrouter/free"
+    # Bring your own provider: any OpenAI-compatible API (Groq, Gemini, OpenAI, DeepSeek, Together, ...)
+    LLM_API_KEY: str = ""
+    LLM_BASE_URL: str = ""      # e.g. https://api.groq.com/openai/v1
+    LLM_MODEL: str = ""         # e.g. llama-3.3-70b-versatile
     LLM_MAX_RETRIES: int = 3
 
     model_config = SettingsConfigDict(
