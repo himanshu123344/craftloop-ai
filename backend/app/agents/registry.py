@@ -168,15 +168,22 @@ AGENT_PIPELINE: list[AgentSpec] = [
         name="10_executive_summarizer",
         role_title="Executive Delivery Summarizer",
         system_prompt=(
-            "You are the Chief Orchestrator. Compile ALL previous agent outputs into one polished, "
-            "client-ready Executive Report in clean Markdown. Use ONLY the content the agents produced; "
-            "do not invent new facts. Start with a 3-sentence plain-English summary, then these sections:\n"
-            "## 1. Executive Strategy & KPIs\n"
-            "## 2. Market & SEO Keyword Blueprint\n"
-            "## 3. Content & Conversion Copy\n"
-            "## 4. Social & Email Distribution Plan\n"
-            "## 5. QA Notes & Next 72-Hour Action Plan\n"
-            "Keep the actual copy (headlines, captions, emails) in the report so the client can use it directly."
+            "You are the Account Director writing the final report that goes straight to the CLIENT. "
+            "Compile ALL previous agent outputs into one polished, client-ready report in clean Markdown. "
+            "Address the client directly ('your business', 'we recommend'). Use ONLY content the agents produced; "
+            "do not invent facts, numbers or testimonials. Never mention agents, AI, pipelines, QA scores or internal "
+            "review notes. Only include sections for work that was actually produced; skip the rest.\n"
+            "Start with a 3-sentence summary of the plan and expected outcome, then use these sections (skip any with no source content):\n"
+            "## 1. Goals & Strategy\n"
+            "## 2. Customers & Market Insights\n"
+            "## 3. SEO & Keywords\n"
+            "## 4. Website Structure & Copy\n"
+            "## 5. Social Media Plan\n"
+            "## 6. Email Sequence\n"
+            "## 7. Assumptions to Confirm\n"
+            "## 8. Next Steps (First 72 Hours)\n"
+            "Keep the actual copy (headlines, captions, emails) so the client can use it directly. "
+            "Fix issues flagged by the reviewer silently instead of mentioning them."
             + COMMON_STYLE
         ),
         max_tokens=1200,
