@@ -2,7 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Craftloop" />
+  <link rel="manifest" href="/static/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/static/icon-192.png" />
   <title>Craftloop AI – Autonomous OS v1.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -13,6 +20,7 @@
   <div class="ambient-glow" aria-hidden="true"></div>
 
   <div class="app-shell">
+    <div class="drawer-overlay" onclick="toggleDrawer(false)"></div>
     <!-- Fixed Left Sidebar -->
     <aside class="sidebar" aria-label="Primary Sidebar">
       <div class="sidebar-top">
@@ -158,7 +166,8 @@
       <input type="radio" name="mission-filter" id="f-done" class="sr-radio" />
 
       <header class="topbar">
-        <div>
+        <button type="button" class="menu-btn" onclick="toggleDrawer()" aria-label="Open menu">☰</button>
+        <div class="topbar-title">
           <h1 class="page-title">Dashboard</h1>
           <p class="page-subtitle">Your missions and agents at a glance</p>
         </div>
@@ -1469,6 +1478,27 @@
         if (detailOpen) inspectMission(selectedId);
       }
     }, 10000);
+  </script>
+  <nav class="bottom-nav" aria-label="Quick navigation">
+    <button type="button" onclick="bnav('home')"><span>🏠</span>Home</button>
+    <button type="button" onclick="bnav('missions')"><span>📋</span>Missions</button>
+    <button type="button" class="bn-plus" onclick="bnav('launch')" aria-label="Launch mission"><span>＋</span></button>
+    <button type="button" onclick="bnav('studio')"><span>🤖</span>Agents</button>
+    <button type="button" onclick="toggleDrawer()"><span>☰</span>More</button>
+  </nav>
+  <script>
+    function toggleDrawer(force) {
+      const open = typeof force === 'boolean' ? force : !document.body.classList.contains('drawer-open');
+      document.body.classList.toggle('drawer-open', open);
+    }
+    function bnav(where) {
+      toggleDrawer(false);
+      if (where === 'home') window.scrollTo({ top: 0, behavior: 'smooth' });
+      else if (where === 'missions') document.getElementById('missions-section')?.scrollIntoView({ behavior: 'smooth' });
+      else if (where === 'launch') openModal('missionModal');
+      else if (where === 'studio') openStudioModal();
+    }
+    document.addEventListener('click', e => { if (e.target.closest('.sidebar .nav-item')) toggleDrawer(false); });
   </script>
 </body>
 </html>
