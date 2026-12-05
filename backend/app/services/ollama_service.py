@@ -70,13 +70,12 @@ class OllamaService:
         system = f"{system_prompt}\n\n{OUTPUT_RULES}"
         last_error: Exception | None = None
         rate_wait = 0.0
-        max_attempts = self.max_retries + 2  # extra patience for rate limits
+        max_attempts = self.max_retries
 
         for attempt in range(1, max_attempts + 1):
             rate_wait = 0.0
-            if attempt > self.max_retries and not (
-                isinstance(last_error, httpx.HTTPStatusError) and last_error.response.status_code == 429
-            ):
+            # rate limited twice in a row -> stop quickly instead of making the user wait minutes
+            if attempt > 2 and isinstance(last_error, httpx.HTTPStatusError) and last_error.response.status_code == 429:
                 break
             try:
                 if self.openrouter_api_key:
@@ -97,7 +96,7 @@ class OllamaService:
                         rate_wait = float(exc.response.headers.get("retry-after", ""))
                     except ValueError:
                         rate_wait = 0.0
-                    rate_wait = min(max(rate_wait, 15.0 * attempt), 60.0)  # free models: wait 15s, 30s, 45s...
+                    rate_wait = min(max(rate_wait, 3.0), 6.0)  # one short retry, then fail fast
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 last_error = exc
                 logger.warning("LLM network error %r (attempt %s/%s)", exc, attempt, self.max_retries)
