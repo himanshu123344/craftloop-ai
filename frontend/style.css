@@ -880,3 +880,30 @@ html, body {
 .pdot.is-done { background: #d1fae5; color: var(--emerald-deep); border-color: #6ee7b7; }
 .btn[disabled] { opacity: .6; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) { .work-emoji, .work-bar span, .work-msgs span { animation: none; } .work-msgs span:first-child { opacity: 1; } }
+
+/* ---- live top (sticky progress) ---- */
+.live-top { position: sticky; top: 0; z-index: 5; background: var(--surface-solid, #fff); padding-bottom: 4px; }
+.live-top:empty { display: none; }
+.glance { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 12px; }
+.glance div { border: 1px solid rgba(148,163,184,.2); border-radius: 12px; padding: 10px 12px; text-align: center; }
+.glance b { display: block; font-size: 20px; }
+.glance span { font-size: 11.5px; color: var(--text-muted); }
+.acc-toolbar { display: flex; gap: 8px; justify-content: flex-end; margin-bottom: 8px; flex-wrap: wrap; }
+.acc-toolbar .btn, .acc-actions .btn { min-height: 30px; padding: 4px 12px; font-size: 12px; }
+details.acc { border: 1px solid rgba(148,163,184,.22); border-radius: 12px; margin-bottom: 10px; overflow: hidden; }
+details.acc.client { border-color: #34d399; box-shadow: 0 0 0 1px rgba(52,211,153,.25); }
+details.acc.internal { opacity: .85; }
+details.acc > summary { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; list-style: none; }
+details.acc > summary::-webkit-details-marker { display: none; }
+details.acc > summary:hover { background: rgba(148,163,184,.08); }
+.acc-icon { font-size: 22px; }
+.acc-title { flex: 1; min-width: 0; }
+.acc-title strong { display: block; font-size: 14.5px; }
+.acc-title small { color: var(--text-muted); font-size: 12px; }
+.acc-tag { font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+.acc-client { background: rgba(52,211,153,.15); color: #34d399; }
+.acc-internal { background: rgba(148,163,184,.18); color: var(--text-muted); }
+.acc-chev { transition: transform .2s; color: var(--text-muted); }
+details.acc[open] > summary .acc-chev { transform: rotate(180deg); }
+.acc-body { padding: 4px 16px 14px; border-top: 1px solid rgba(148,163,184,.15); }
+.acc-actions { display: flex; justify-content: flex-end; margin: 8px 0 0; }
