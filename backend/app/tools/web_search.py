@@ -1,8 +1,3 @@
-"""Read a public web page so agents can work from the REAL site instead of guessing.
-
-Safety: only http/https, public IPs only (blocks localhost / private networks / cloud metadata),
-redirects are re-checked on every hop, size and time limits apply.
-"""
 import asyncio
 import ipaddress
 import re
