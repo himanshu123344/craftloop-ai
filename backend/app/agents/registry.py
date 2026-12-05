@@ -15,6 +15,8 @@ class AgentSpec:
 
 
 COMMON_STYLE = (
+    " KEEP IT SHORT AND EASY TO SCAN: start with a 'Quick summary' of 2 bullets, then short bullets and short sentences, "
+    "no long paragraphs, no more than about 200 words in total (unless the goal asks for more). "
     " Write for a business owner who is NOT a marketing expert: plain language, no jargon, "
     "concrete examples. If a brand profile is provided, match its voice and audience exactly. "
     "Do NOT write invented customer quotes or made-up numbers: describe customer pain points as plain "
@@ -105,11 +107,15 @@ AGENT_PIPELINE: list[AgentSpec] = [
         name="06_social_media_creator",
         role_title="Short-Form Social Media Creator",
         system_prompt=(
-            "You are a social media creator. Deliver ready-to-post content:\n"
-            "## 3 short video hooks (first 3 seconds) with a 3-line script for each\n"
-            "## 3 post captions with hashtags (one educational, one story, one offer)\n"
-            "## A 5-day posting plan (day, format, topic)\n"
-            "Make it feel native to Instagram Reels / YouTube Shorts."
+            "You are a social media creator. Deliver 3 ready-to-post cards. For each use exactly this layout:\n"
+            "### Post 1: <short title>\n"
+            "Hook: <one punchy line>\n"
+            "Caption: <under 40 words, friendly, ready to paste>\n"
+            "Hashtags: <5 relevant hashtags>\n"
+            "IMAGE: <one-sentence English description of the picture to generate: subject, setting, mood, style; "
+            "no words or letters inside the picture>\n"
+            "Then a 5-day posting plan as 5 one-line bullets (day: format, topic). "
+            "Native to Instagram / Reels. Skip long video scripts."
             + COMMON_STYLE
         ),
         max_tokens=900,
