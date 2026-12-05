@@ -69,8 +69,15 @@ class OllamaService:
     async def generate(self, system_prompt: str, user_prompt: str, max_tokens: int = 450) -> str:
         system = f"{system_prompt}\n\n{OUTPUT_RULES}"
         last_error: Exception | None = None
+        rate_wait = 0.0
+        max_attempts = self.max_retries + 2  # extra patience for rate limits
 
-        for attempt in range(1, self.max_retries + 1):
+        for attempt in range(1, max_attempts + 1):
+            rate_wait = 0.0
+            if attempt > self.max_retries and not (
+                isinstance(last_error, httpx.HTTPStatusError) and last_error.response.status_code == 429
+            ):
+                break
             try:
                 if self.openrouter_api_key:
                     text = await self._openrouter(system, user_prompt, max_tokens, attempt)
@@ -84,18 +91,30 @@ class OllamaService:
                 last_error = exc
                 if exc.response.status_code not in RETRY_STATUS:
                     raise
-                logger.warning("LLM HTTP %s (attempt %s/%s)", exc.response.status_code, attempt, self.max_retries)
+                logger.warning("LLM HTTP %s (attempt %s/%s)", exc.response.status_code, attempt, max_attempts)
+                if exc.response.status_code == 429:
+                    try:
+                        rate_wait = float(exc.response.headers.get("retry-after", ""))
+                    except ValueError:
+                        rate_wait = 0.0
+                    rate_wait = min(max(rate_wait, 15.0 * attempt), 60.0)  # free models: wait 15s, 30s, 45s...
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 last_error = exc
                 logger.warning("LLM network error %r (attempt %s/%s)", exc, attempt, self.max_retries)
 
-            if attempt < self.max_retries:
-                await asyncio.sleep(min(2 ** attempt, 10))  # 2s, 4s, 8s...
+            if attempt < max_attempts:
+                await asyncio.sleep(rate_wait or min(2 ** attempt, 10))  # 2s, 4s, 8s... (longer for rate limits)
 
         if isinstance(last_error, LLMEmptyOutputError):
             raise LLMEmptyOutputError(
                 "The AI model returned empty output several times. "
                 "Click Run / Resume to retry, or pick a different model."
+            )
+        if isinstance(last_error, httpx.HTTPStatusError) and last_error.response.status_code == 429:
+            raise RuntimeError(
+                "The free AI model is busy or today's free limit is used up (rate limit). "
+                "Wait a minute and press Resume. For steady use, add a few credits on OpenRouter "
+                "or set a different OPENROUTER_MODEL."
             )
         raise RuntimeError(f"The AI model is not responding right now ({last_error}). Click Run / Resume to retry.")
 
