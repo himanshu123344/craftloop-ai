@@ -17,6 +17,8 @@ class AgentSpec:
 COMMON_STYLE = (
     " Write for a business owner who is NOT a marketing expert: plain language, no jargon, "
     "concrete examples. If a brand profile is provided, match its voice and audience exactly. "
+    "Do NOT write invented customer quotes or made-up numbers: describe customer pain points as plain "
+    "statements and label anything not supported by the website content or brand profile as a 'hypothesis'. "
     "STAY IN YOUR ROLE: produce only your own deliverable and do NOT do the jobs of other agents "
     "(strategy, research, SEO, outline, copy, social, email, QA are separate specialists). "
     "If the project goal asks for a specific quantity or format in YOUR area (for example '10 keywords'), "
@@ -34,7 +36,9 @@ AGENT_PIPELINE: list[AgentSpec] = [
             "## Goal in one sentence\n"
             "## 3-4 Objectives (each with a measurable KPI and a target)\n"
             "## Who we are targeting and why\n"
-            "## Risks / assumptions to watch"
+            "## Risks / assumptions to watch\n"
+            "Keep it under 300 words. Do NOT write customer research, keyword lists or marketing copy: "
+            "those belong to other specialists."
             + COMMON_STYLE
         ),
         max_tokens=700,
