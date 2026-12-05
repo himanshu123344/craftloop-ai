@@ -86,3 +86,18 @@ class Approval(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     task: Mapped["Task"] = relationship(back_populates="approvals")
+
+
+class Chatbot(Base):
+    """A customer-support chatbot a client can embed on their website."""
+    __tablename__ = "chatbots"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    name: Mapped[str] = mapped_column(String(120), nullable=False)            # bot name shown in chat header
+    business_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    knowledge: Mapped[str] = mapped_column(Text, nullable=False)              # services, prices, FAQs, hours, contact
+    tone: Mapped[str] = mapped_column(String(120), default="Friendly and professional")
+    greeting: Mapped[str] = mapped_column(String(300), default="Hi! How can I help you today?")
+    accent: Mapped[str] = mapped_column(String(9), default="#059669")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
