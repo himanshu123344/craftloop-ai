@@ -94,97 +94,149 @@ async def get_pipeline_analytics(db: AsyncSession = Depends(get_db)):
     }
 
 
+REPORT_TITLES = {
+    1: "Strategy & Goals",
+    2: "Customer & Market Research",
+    3: "SEO & Keywords",
+    4: "Page Structure",
+    5: "Website Copy",
+    6: "Social Media Content",
+    7: "Email Sequence",
+    8: "Quality Check (internal)",
+    9: "Approval Review (internal)",
+}
+
+
 @router.get("/tasks/{task_id}/report", response_class=HTMLResponse)
 async def render_client_report(
     task_id: str,
     agency_name: str = Query(default="Craftloop Digital"),
     accent: str = Query(default="#6D5DFC"),
     footer_note: str = Query(default="Prepared autonomously by Craftloop AI Command Center"),
+    include_internal: int = Query(default=0),
     db: AsyncSession = Depends(get_db),
 ):
+    from datetime import datetime
+
     res = await db.execute(select(Task).where(Task.id == task_id))
     task = res.scalar_one_or_none()
     if not task:
         raise HTTPException(status_code=404, detail="Mission not found")
 
-    brand_name = agency_name
+    client_name = None
     if task.brand_id:
         b_res = await db.execute(select(BrandProfile).where(BrandProfile.id == task.brand_id))
         brand = b_res.scalar_one_or_none()
         if brand:
-            brand_name = brand.name
+            client_name = brand.name
 
     ex_res = await db.execute(
         select(AgentExecution)
         .where(AgentExecution.task_id == task.id, AgentExecution.status == "completed")
         .order_by(AgentExecution.step_order)
     )
-    executions = list(ex_res.scalars().all())
+    executions = [e for e in ex_res.scalars().all() if (e.output_payload or {}).get("response")]
+    has_step10 = any(e.step_order == 10 for e in executions)
+    detail = [
+        e for e in executions
+        if e.step_order != 10 and (include_internal or e.step_order not in (8, 9))
+    ]
 
-    sections_html = ""
-    for ex in executions:
-        role = html.escape((ex.output_payload or {}).get("role", ex.agent_name))
-        body = render_markdown((ex.output_payload or {}).get("response", ""))
-        dur = f"{(ex.duration_ms / 1000):.1f}s" if ex.duration_ms else "—"
-        sections_html += f"""
-        <section class="card">
-          <div class="badge">STEP {ex.step_order:02d} • {dur}</div>
-          <h3>{role}</h3>
-          <div class="md">{body}</div>
-        </section>"""
+    toc = []
+    body = ""
+    if task.final_output and task.status != "failed":
+        toc.append(("summary", "Executive Summary & Plan"))
+        body += f"""
+    <section class="block" id="summary">
+      <div class="eyebrow">Executive Summary</div>
+      <h2>Your plan at a glance</h2>
+      <div class="md">{render_markdown(task.final_output)}</div>
+    </section>"""
+    if detail:
+        body += '<div class="part-title">Supporting detail</div>'
+    for n, e in enumerate(detail, 1):
+        title = REPORT_TITLES.get(e.step_order, (e.output_payload or {}).get("role", e.agent_name))
+        anchor = f"s{e.step_order}"
+        toc.append((anchor, title))
+        body += f"""
+    <section class="block" id="{anchor}">
+      <div class="eyebrow">Appendix {n:02d}</div>
+      <h2>{html.escape(title)}</h2>
+      <div class="md">{render_markdown(e.output_payload.get("response", ""))}</div>
+    </section>"""
+    if not body:
+        body = '<section class="block"><h2>Report in progress</h2><p>The work for this project is still being prepared.</p></section>'
 
-    final_exec = render_markdown(task.final_output or "Pending final executive approval.")
+    toc_html = "".join(
+        f'<li><a href="#{a}">{html.escape(t)}</a></li>' for a, t in toc
+    )
     safe_title = html.escape(task.title)
-    safe_desc = html.escape(task.description)
-    safe_brand = html.escape(brand_name)
+    safe_desc = html.escape(task.description or "")
+    safe_agency = html.escape(agency_name)
+    safe_client = html.escape(client_name) if client_name else ""
     safe_footer = html.escape(footer_note)
     safe_accent = html.escape(accent if accent.startswith("#") and len(accent) in (4, 7) else "#6D5DFC")
+    today = datetime.utcnow().strftime("%d %B %Y")
+    prepared_for = f'<div><span>Prepared for</span><b>{safe_client}</b></div>' if safe_client else ""
+    stage = "Final report" if has_step10 else "Working draft"
 
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>{safe_title} — {safe_brand} Executive Report</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{safe_title} — {safe_agency}</title>
   <style>
-    body {{ font-family: 'Segoe UI', system-ui, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 32px; }}
-    .container {{ max-width: 900px; margin: 0 auto; background: #ffffff; padding: 40px; border-radius: 16px; box-shadow: 0 10px 30px rgba(15,23,42,0.08); }}
-    .topbar {{ display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 20px; margin-bottom: 28px; }}
-    .brand {{ font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: {safe_accent}; }}
-    h1 {{ font-size: 26px; margin: 6px 0; }}
-    .meta {{ color: #475569; font-size: 14px; }}
-    .print-btn {{ background: {safe_accent}; color: #fff; border: none; padding: 10px 18px; border-radius: 8px; font-weight: 600; cursor: pointer; }}
-    .exec-box {{ background: #f1f5f9; border-left: 4px solid {safe_accent}; padding: 20px; border-radius: 10px; margin-bottom: 30px; }}
-    .card {{ border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; page-break-inside: avoid; }}
-    .badge {{ font-size: 11px; font-weight: 700; color: {safe_accent}; }}
-    h3 {{ margin: 4px 0 10px; font-size: 16px; }}
-    .md {{ font-size: 14px; line-height: 1.65; color: #1e293b; }}
-    .md h2, .md h3, .md h4, .md h5 {{ margin: 16px 0 6px; color: #0f172a; }}
-    .md h2 {{ font-size: 17px; }} .md h3 {{ font-size: 15.5px; }} .md h4, .md h5 {{ font-size: 14px; }}
+    :root {{ --accent: {safe_accent}; }}
+    * {{ box-sizing: border-box; }}
+    body {{ font-family: 'Segoe UI', system-ui, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 28px 16px; }}
+    .page {{ max-width: 860px; margin: 0 auto; background: #fff; border-radius: 16px; box-shadow: 0 10px 30px rgba(15,23,42,.08); overflow: hidden; }}
+    .cover {{ padding: 48px 48px 36px; border-top: 8px solid var(--accent); border-bottom: 1px solid #e2e8f0; }}
+    .brand {{ font-size: 12.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }}
+    .cover h1 {{ font-size: 32px; line-height: 1.2; margin: 14px 0 10px; }}
+    .cover .brief {{ color: #475569; font-size: 15px; line-height: 1.6; max-width: 680px; }}
+    .facts {{ display: flex; gap: 32px; flex-wrap: wrap; margin-top: 26px; font-size: 13px; }}
+    .facts span {{ display: block; color: #64748b; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }}
+    .facts b {{ font-size: 14px; }}
+    .print-btn {{ float: right; background: var(--accent); color: #fff; border: none; padding: 10px 18px; border-radius: 8px; font-weight: 600; cursor: pointer; }}
+    .toc {{ padding: 22px 48px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }}
+    .toc h4 {{ margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #64748b; }}
+    .toc ol {{ margin: 0; padding-left: 20px; columns: 2; font-size: 14px; line-height: 1.9; }}
+    .toc a {{ color: #0f172a; text-decoration: none; }} .toc a:hover {{ color: var(--accent); }}
+    .content {{ padding: 8px 48px 36px; }}
+    .block {{ padding: 26px 0; border-bottom: 1px solid #e2e8f0; }}
+    .block:last-child {{ border-bottom: none; }}
+    .eyebrow {{ font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }}
+    .block h2 {{ font-size: 22px; margin: 6px 0 12px; }}
+    .part-title {{ margin: 26px 0 0; padding-top: 18px; font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #64748b; page-break-before: always; }}
+    .md {{ font-size: 14.5px; line-height: 1.7; color: #1e293b; }}
+    .md h2, .md h3, .md h4, .md h5 {{ margin: 18px 0 6px; color: #0f172a; }}
+    .md h2 {{ font-size: 18px; }} .md h3 {{ font-size: 16px; }} .md h4, .md h5 {{ font-size: 14.5px; }}
     .md p {{ margin: 6px 0; }} .md ul, .md ol {{ margin: 6px 0 10px; padding-left: 22px; }} .md li {{ margin: 3px 0; }}
     .md hr {{ border: none; border-top: 1px solid #e2e8f0; margin: 14px 0; }}
-    .md blockquote {{ margin: 8px 0; padding: 6px 12px; border-left: 3px solid #cbd5e1; color: #475569; }}
-    .md code {{ background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }}
-    .footer {{ margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b; text-align: center; }}
-    @media print {{ .print-btn {{ display: none; }} body {{ background: #fff; padding: 0; }} .container {{ box-shadow: none; padding: 0; }} }}
+    .md blockquote {{ margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--accent); background: #f8fafc; color: #475569; }}
+    .md code {{ background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-size: 13px; }}
+    .footer {{ padding: 18px 48px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b; text-align: center; }}
+    @media (max-width: 640px) {{ .cover, .toc, .content, .footer {{ padding-left: 20px; padding-right: 20px; }} .toc ol {{ columns: 1; }} .cover h1 {{ font-size: 24px; }} }}
+    @media print {{ .print-btn {{ display: none; }} body {{ background: #fff; padding: 0; }} .page {{ box-shadow: none; border-radius: 0; }} .block {{ page-break-inside: avoid; }} }}
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="topbar">
-      <div>
-        <div class="brand">{safe_brand} • Autonomous Strategy Dossier</div>
-        <h1>{safe_title}</h1>
-        <div class="meta">{safe_desc}</div>
-      </div>
+  <div class="page">
+    <header class="cover">
       <button class="print-btn" onclick="window.print()">Save as PDF</button>
-    </div>
-    <div class="exec-box">
-      <div class="badge">EXECUTIVE SUMMARY</div>
-      <h3>Final Deliverable</h3>
-      <div class="md">{final_exec}</div>
-    </div>
-    <h2>Detailed Agent Outputs</h2>
-    {sections_html}
+      <div class="brand">{safe_agency} • Autonomous Strategy Dossier</div>
+      <h1>{safe_title}</h1>
+      <div class="brief">{safe_desc}</div>
+      <div class="facts">
+        {prepared_for}
+        <div><span>Prepared by</span><b>{safe_agency}</b></div>
+        <div><span>Date</span><b>{today}</b></div>
+        <div><span>Status</span><b>{stage}</b></div>
+      </div>
+    </header>
+    <nav class="toc"><h4>Contents</h4><ol>{toc_html}</ol></nav>
+    <main class="content">{body}</main>
     <div class="footer">{safe_footer}</div>
   </div>
 </body>
