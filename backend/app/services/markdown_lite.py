@@ -115,12 +115,14 @@ def render_markdown(text: str) -> str:
                 close_list(); out.append("<ul>"); list_tag = "ul"
             out.append(f"<li>{_inline(m.group(1))}</li>")
             continue
-        m = re.match(r"^\d+[.)]\s+(.*)$", stripped)
+        m = re.match(r"^(\d+)[.)]\s+(.*)$", stripped)
         if m:
             flush_para()
             if list_tag != "ol":
-                close_list(); out.append("<ol>"); list_tag = "ol"
-            out.append(f"<li>{_inline(m.group(1))}</li>")
+                close_list()
+                start = int(m.group(1))
+                out.append("<ol>" if start == 1 else f'<ol start="{start}">'); list_tag = "ol"
+            out.append(f"<li>{_inline(m.group(2))}</li>")
             continue
         m = re.match(r"^>\s?(.*)$", stripped)
         if m:
