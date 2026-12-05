@@ -945,3 +945,18 @@ details.acc[open] > summary .acc-chev { transform: rotate(180deg); }
 .gen-img figcaption { font-size: 11.5px; color: var(--text-muted); margin-top: 4px; }
 .gen-img.img-failed img { display: none; } .gen-img.img-failed figcaption::before { content: "Image could not load — try Resume or open the link. "; }
 .md p, .md li { max-width: 70ch; }
+
+/* ---- mission chat + chatbots ---- */
+.mchat { margin-top: 16px; border: 1px solid var(--border); border-radius: 14px; padding: 12px; background: #f8fafc; }
+.mchat-title { font-weight: 700; font-size: 14px; margin-bottom: 8px; }
+.mchat-log { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+.mchat-msg { max-width: 88%; padding: 8px 12px; border-radius: 12px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word; }
+.mchat-msg.me { align-self: flex-end; background: var(--emerald); color: #fff; }
+.mchat-msg.bot { align-self: flex-start; background: #fff; border: 1px solid var(--border); }
+.mchat-suggest { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.mchat-suggest button { border: 1px solid var(--border); background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 12.5px; cursor: pointer; }
+.mchat-form { display: flex; gap: 8px; margin-top: 8px; }
+.mchat-form input { flex: 1; }
+.cb-card { margin-bottom: 10px; }
+.cb-code { display: block; margin-top: 8px; padding: 8px 10px; background: #f1f5f9; border-radius: 8px; font-size: 12px; word-break: break-all; }
+textarea.field-input { resize: vertical; font-family: inherit; }
