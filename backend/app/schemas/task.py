@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Any
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class BrandProfileCreate(BaseModel):
@@ -38,7 +38,17 @@ class TaskCreate(BaseModel):
     description: str = Field(..., min_length=5)
     brand_id: str | None = None
     webhook_url: str | None = None
-    selected_agents: list[str] | None = None
+    # Which agents (1-10) should work on this mission. None / empty = full pipeline.
+    agents: list[int] | None = None
+
+    @field_validator("agents")
+    @classmethod
+    def _valid_agents(cls, v):
+        if not v:
+            return None
+        if any((not isinstance(a, int)) or a < 1 or a > 10 for a in v):
+            raise ValueError("agents must be numbers between 1 and 10")
+        return sorted(set(v))
 
 
 class AgentExecutionRead(BaseModel):
@@ -80,8 +90,8 @@ class TaskRead(BaseModel):
     description: str
     status: str
     webhook_url: str | None = None
-    selected_agents: list[str] | None = None
     final_output: str | None = None
+    selected_agents: str | None = None
     created_at: datetime
     updated_at: datetime
     model_config = {"from_attributes": True}
