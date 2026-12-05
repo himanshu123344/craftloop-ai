@@ -399,6 +399,8 @@
         </div>
       </div>
 
+      <div id="dLiveTop" class="live-top"></div>
+
       <div id="dApprovalBox" class="attention-banner hidden" style="margin-bottom:14px;">
         <div class="attention-left">
           <span id="dApprovalText">Your sign-off is needed. Read Agent 09's verdict in the list below, then Approve to generate the final report or Reject.</span>
@@ -414,6 +416,12 @@
         <div id="dFinalText" class="md"></div>
       </div>
 
+      <div id="dGlance"></div>
+      <div id="dToolbar" class="acc-toolbar hidden">
+        <button type="button" class="btn btn-ghost" onclick="toggleAllAcc(true)">Expand all</button>
+        <button type="button" class="btn btn-ghost" onclick="toggleAllAcc(false)">Collapse all</button>
+        <button type="button" class="btn btn-ghost" onclick="copyAllOutputs(this)">Copy everything</button>
+      </div>
       <div id="dExecList"></div>
     </div>
   </div>
@@ -913,7 +921,9 @@
       document.getElementById('footerSummary').innerHTML = `Showing ${visible.length} of ${total} missions · <label for="f-all" style="color:var(--emerald);cursor:pointer;">View all</label>`;
     }
 
+    let lastInspected = null;
     async function inspectMission(id) {
+      if (id !== lastInspected) { for (const k in accState) delete accState[k]; lastInspected = id; }
       selectedId = id;
       openModal('detailModal');
       const res = await fetch(`${API}/tasks/${id}`);
@@ -928,31 +938,86 @@
       pendingAppId = pend ? pend.id : null;
       document.getElementById('dApprovalBox').classList.toggle('hidden', !pend);
 
-      const finalBox = document.getElementById('dFinalBox');
-      if (t.final_output) {
-        const failed = t.status === 'failed';
-        const ft = document.getElementById('dFinalTitle');
-        ft.textContent = failed ? 'WHAT HAPPENED • PRESS RESUME TO CONTINUE' : 'EXECUTIVE DELIVERABLE • AGENT 10';
-        ft.style.color = failed ? 'var(--rose)' : 'var(--emerald-bright)';
-        document.getElementById('dFinalText').innerHTML = renderMarkdown(t.final_output);
-        finalBox.classList.remove('hidden');
-      } else {
-        finalBox.classList.add('hidden');
-      }
+      document.getElementById('dFinalBox').classList.add('hidden');
 
       const sorted = (t.executions || []).sort((a, b) => a.step_order - b.step_order);
       const isRunning = ['running', 'queued', 'approved_to_finalize'].includes(t.status);
       updateRunButton(t, sorted, isRunning);
 
-      let html = isRunning ? progressHtml(t, sorted) : '';
-      html += sorted.map(e => {
-        const label = `${String(e.step_order).padStart(2, '0')} • ${esc(e.output_payload?.role || AGENT_LABELS[e.step_order] || e.agent_name)}`;
-        if (e.output_payload?.response) return `<div class="trace-card"><strong>${label}</strong><div class="md">${renderMarkdown(e.output_payload.response)}</div></div>`;
-        return isRunning ? workingCardHtml(e.step_order) : '';
+      // remember which sections the user opened/closed so polling doesn't reset them
+      document.querySelectorAll('#dExecList details.acc[data-key]').forEach(d => { accState[d.dataset.key] = d.open; });
+      const doneList = sorted.filter(e => e.output_payload?.response);
+      const lastDone = doneList.length ? doneList[doneList.length - 1].step_order : null;
+      const hasStep10 = doneList.some(e => e.step_order === 10);
+      const awaiting = !!pend;
+      const isOpen = (key, dflt) => (key in accState ? accState[key] : dflt);
+
+      // top: progress + currently working agent (always visible)
+      const workingStep = sorted.find(e => !e.output_payload?.response)?.step_order ?? null;
+      document.getElementById('dLiveTop').innerHTML = isRunning ? (progressHtml(t, sorted) + workingCardHtml(workingStep)) : '';
+
+      // at a glance
+      const words = doneList.reduce((n, e) => n + wordCount(e.output_payload.response), 0);
+      const secs = sorted.reduce((n, e) => n + (e.duration_ms || 0), 0) / 1000;
+      document.getElementById('dGlance').innerHTML = doneList.length ? `<div class="glance">
+        <div><b>${doneList.length}</b><span>agents done</span></div>
+        <div><b>${words.toLocaleString()}</b><span>words written</span></div>
+        <div><b>${secs >= 60 ? Math.round(secs / 60) + ' min' : Math.round(secs) + ' s'}</b><span>total work time</span></div></div>` : '';
+
+      let html = '';
+      // client-ready report first (agent 10), or the failure note
+      if (t.status === 'failed' && t.final_output) {
+        html += `<div class="trace-card" style="border-color:rgba(244,63,94,.4);"><strong style="color:var(--rose);font-size:12px;">WHAT HAPPENED • PRESS RESUME TO CONTINUE</strong><div class="md">${renderMarkdown(t.final_output)}</div></div>`;
+      } else if (hasStep10 && t.final_output) {
+        const key = 'final';
+        html += accHtml(key, isOpen(key, true), '📊', 'Final Client Report', 'Ready to send — this is what your client receives', t.final_output, 'client');
+      }
+      html += doneList.filter(e => e.step_order !== 10).map(e => {
+        const info = AGENT_INFO[e.step_order] || { icon: '🤖', title: e.output_payload?.role || e.agent_name, blurb: '' };
+        const key = 'a' + e.step_order;
+        const dflt = (awaiting && e.step_order === 9) || (!awaiting && e.step_order === lastDone && !hasStep10);
+        const internal = e.step_order === 8 || e.step_order === 9;
+        return accHtml(key, isOpen(key, dflt), info.icon, info.title, info.blurb, e.output_payload.response, internal ? 'internal' : '', e);
       }).join('');
-      if (isRunning && !sorted.some(e => !e.output_payload?.response)) html += workingCardHtml(null);
-      if (!html) html = '<p style="color:var(--text-muted);font-size:13px;">Press <strong>Start pipeline</strong> to put your agents to work.</p>';
+      if (!html && !isRunning) html = '<p style="color:var(--text-muted);font-size:13px;">Press <strong>Start pipeline</strong> to put your agents to work.</p>';
       document.getElementById('dExecList').innerHTML = html;
+      document.getElementById('dToolbar').classList.toggle('hidden', doneList.length < 2);
+    }
+
+    const accState = {};
+    const AGENT_INFO = {
+      1: { icon: '🧭', title: 'Strategy & Goals', blurb: 'Your objective, audience and plan' },
+      2: { icon: '🔍', title: 'Customer & Market Research', blurb: 'Who you are selling to and where the gaps are' },
+      3: { icon: '🎯', title: 'SEO & Keywords', blurb: 'What people search for and how to be found' },
+      4: { icon: '🏗️', title: 'Page Structure', blurb: 'Section-by-section layout of the page' },
+      5: { icon: '✍️', title: 'Website Copy', blurb: 'Ready-to-use headlines and text' },
+      6: { icon: '🎬', title: 'Social Media Content', blurb: 'Posts, hooks and captions' },
+      7: { icon: '✉️', title: 'Email Sequence', blurb: 'Emails that nurture and convert' },
+      8: { icon: '🕵️', title: 'Quality Check', blurb: 'Internal review of risks and weak spots' },
+      9: { icon: '✅', title: 'Approval Review', blurb: 'Verdict and scores for your sign-off' },
+      10: { icon: '📊', title: 'Final Client Report', blurb: 'Everything compiled for the client' },
+    };
+    function wordCount(txt) { return (String(txt || '').match(/\S+/g) || []).length; }
+    function accHtml(key, open, icon, title, blurb, text, tag, e) {
+      const meta = [];
+      meta.push(`${wordCount(text).toLocaleString()} words`);
+      if (e && e.duration_ms) meta.push(`${(e.duration_ms / 1000).toFixed(0)}s`);
+      const badge = tag === 'internal' ? '<span class="acc-tag acc-internal">Internal • not in client report</span>'
+        : tag === 'client' ? '<span class="acc-tag acc-client">Client-ready</span>' : '';
+      return `<details class="acc ${tag || ''}" data-key="${key}" ${open ? 'open' : ''}>
+        <summary><span class="acc-icon">${icon}</span>
+          <span class="acc-title"><strong>${esc(title)}</strong><small>${esc(blurb)}${blurb ? ' · ' : ''}${meta.join(' · ')}</small></span>
+          ${badge}<span class="acc-chev" aria-hidden="true">▾</span></summary>
+        <div class="acc-body"><div class="acc-actions"><button type="button" class="btn btn-ghost" onclick="copyText(this, decodeURIComponent('${encodeURIComponent(text)}'))">Copy</button></div>
+        <div class="md">${renderMarkdown(text)}</div></div></details>`;
+    }
+    function toggleAllAcc(open) { document.querySelectorAll('#dExecList details.acc').forEach(d => { d.open = open; accState[d.dataset.key] = open; }); }
+    async function copyText(btn, txt) {
+      try { await navigator.clipboard.writeText(txt); const o = btn.textContent; btn.textContent = 'Copied ✓'; setTimeout(() => btn.textContent = o, 1500); } catch (_) { btn.textContent = 'Copy failed'; }
+    }
+    async function copyAllOutputs(btn) {
+      const res = await fetch(`${API}/tasks/${selectedId}/export`);
+      copyText(btn, await res.text());
     }
 
     // ---- friendly "agents at work" visuals ----
