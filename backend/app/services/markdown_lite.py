@@ -73,6 +73,16 @@ def _inline(s: str) -> str:
     return s
 
 
+def image_html(prompt: str) -> str:
+    """Safe <img> for an 'IMAGE: ...' line (generated on the fly by a free image service)."""
+    import html as _h
+    from urllib.parse import quote
+    clean = re.sub(r"[*_`]", "", prompt).strip()
+    url = "https://image.pollinations.ai/prompt/" + quote(clean[:300] + ", clean modern social media photo, no text") + "?width=768&height=768&nologo=true"
+    return (f'<figure class="gen-img"><img src="{_h.escape(url, quote=True)}" alt="{_h.escape(clean[:120], quote=True)}" '
+            f'loading="lazy" style="max-width:100%;border-radius:12px;"><figcaption>AI-generated visual idea</figcaption></figure>')
+
+
 def render_markdown(text: str) -> str:
     text = normalize_output(text or "")
     out: list[str] = []
@@ -95,6 +105,11 @@ def render_markdown(text: str) -> str:
         stripped = line.strip()
         if not stripped:
             flush_para(); close_list(); continue
+        m = re.match(r"^[-*•\s]*\**image\**\s*:\**\s*(.{8,400})$", stripped, re.I)
+        if m:
+            flush_para(); close_list()
+            out.append(image_html(m.group(1)))
+            continue
         m = re.match(r"^(#{1,6})\s+(.*)$", stripped)
         if m:
             flush_para(); close_list()
