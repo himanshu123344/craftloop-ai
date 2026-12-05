@@ -147,6 +147,16 @@ class OllamaService:
             )
             if response.status_code >= 400 and response.status_code not in RETRY_STATUS:
                 detail = (response.text or "")[:300].replace("\n", " ")
+                if "model_not_found" in detail or response.status_code == 404:
+                    try:  # help the user: list the models this key can actually use
+                        r2 = await client.get(self.chat_url.rsplit("/chat/completions", 1)[0] + "/models",
+                                              headers={"Authorization": f"Bearer {self.openrouter_api_key}"})
+                        ids = [m.get("id") for m in (r2.json().get("data") or []) if m.get("id")]
+                        chat_ids = [i for i in ids if not any(x in i.lower() for x in ("whisper", "tts", "guard", "embed", "orpheus"))]
+                        if chat_ids:
+                            detail += " Models available for your key: " + ", ".join(chat_ids[:15]) + "."
+                    except Exception:
+                        pass
                 raise RuntimeError(
                     f"The AI provider rejected the request (HTTP {response.status_code}): {detail} "
                     "- check LLM_MODEL (exact model name), LLM_API_KEY and LLM_BASE_URL on Render."
