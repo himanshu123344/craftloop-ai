@@ -100,6 +100,15 @@
                 <span class="nav-pill" id="navBrandCount">3</span>
               </a>
             </li>
+            <li>
+              <a href="#chatbots" onclick="openChatbots(); return false;" class="nav-item">
+                <span class="nav-left">
+                  <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                  <span>Website Chatbots</span>
+                </span>
+                <span class="nav-pill">NEW</span>
+              </a>
+            </li>
           </ul>
         </nav>
 
@@ -432,6 +441,44 @@
         <button type="button" class="btn btn-ghost" onclick="copyAllOutputs(this)">Copy everything</button>
       </div>
       <div id="dExecList"></div>
+
+      <div class="mchat" id="mChat">
+        <div class="mchat-title">💬 Ask about this mission</div>
+        <div id="mChatLog" class="mchat-log"></div>
+        <div class="mchat-suggest" id="mChatSuggest">
+          <button type="button" onclick="mchatSuggest(this)">Give me a 3-line summary</button>
+          <button type="button" onclick="mchatSuggest(this)">What should I do first?</button>
+          <button type="button" onclick="mchatSuggest(this)">Make the captions shorter</button>
+        </div>
+        <form class="mchat-form" onsubmit="mchatSend(event)">
+          <input id="mChatInput" class="field-input" maxlength="600" placeholder="Ask anything about the results..." autocomplete="off" />
+          <button type="submit" id="mChatBtn" class="btn btn-gradient" style="min-height:40px;">Send</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Website Chatbots Modal -->
+  <div id="chatbotsModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2 style="margin:0;font-size:17px;">Website Chatbots</h2>
+        <button type="button" onclick="closeModal('chatbotsModal')" class="btn btn-ghost">Close</button>
+      </div>
+      <p style="font-size:13px;color:var(--text-muted);margin:0 0 12px;">Create an AI support chatbot for a client. It answers their customers 24/7 using only the info you give. Paste one line of code on their website.</p>
+      <form id="cbForm" class="form-grid" onsubmit="saveChatbot(event)">
+        <div><label class="field-label" for="cbBiz">Business name</label><input id="cbBiz" class="field-input" required maxlength="150" placeholder="Acme Gym, Delhi" /></div>
+        <div><label class="field-label" for="cbName">Bot name</label><input id="cbName" class="field-input" required maxlength="120" placeholder="Aria" /></div>
+        <div><label class="field-label" for="cbKnow">What should the bot know? (services, prices, timings, FAQs, phone/email)</label>
+          <textarea id="cbKnow" class="field-input" required minlength="10" maxlength="8000" rows="6" placeholder="We are open 6am-10pm. Monthly membership Rs 1500. Personal training Rs 5000/month. Call 98xxxxxxx. Located in Saket, Delhi."></textarea></div>
+        <div><label class="field-label" for="cbGreet">First message</label><input id="cbGreet" class="field-input" maxlength="300" value="Hi! How can I help you today?" /></div>
+        <div><label class="field-label" for="cbTone">Tone</label><input id="cbTone" class="field-input" maxlength="120" value="Friendly and professional" /></div>
+        <div><label class="field-label" for="cbAccent">Colour</label><input id="cbAccent" type="color" value="#059669" style="height:40px;width:80px;" /></div>
+        <div id="cbErr" style="color:var(--rose);font-size:13px;"></div>
+        <button type="submit" class="btn btn-gradient" style="min-height:42px;">Create chatbot</button>
+      </form>
+      <h3 style="font-size:14px;margin:18px 0 8px;">Your chatbots</h3>
+      <div id="cbList"></div>
     </div>
   </div>
 
@@ -934,6 +981,7 @@
     async function inspectMission(id) {
       if (id !== lastInspected) { for (const k in accState) delete accState[k]; lastInspected = id; }
       selectedId = id;
+      mchatReset();
       openModal('detailModal');
       const res = await fetch(`${API}/tasks/${id}`);
       if (!res.ok) return;
@@ -1499,6 +1547,58 @@
       else if (where === 'studio') openStudioModal();
     }
     document.addEventListener('click', e => { if (e.target.closest('.sidebar .nav-item')) toggleDrawer(false); });
+  </script>
+  <script>
+    // ---- mission assistant chat ----
+    let mchatHist = [], mchatFor = null;
+    function mchatReset() { if (mchatFor !== selectedId) { mchatHist = []; mchatFor = selectedId; document.getElementById('mChatLog').innerHTML = ''; document.getElementById('mChatSuggest').classList.remove('hidden'); } }
+    function mchatAdd(text, cls) { const d = document.createElement('div'); d.className = 'mchat-msg ' + cls; d.textContent = text; const l = document.getElementById('mChatLog'); l.appendChild(d); l.scrollTop = l.scrollHeight; return d; }
+    function mchatSuggest(btn) { document.getElementById('mChatInput').value = btn.textContent; mchatSend(new Event('submit')); }
+    async function mchatSend(e) {
+      e.preventDefault(); mchatReset();
+      const inp = document.getElementById('mChatInput'), btn = document.getElementById('mChatBtn'), text = inp.value.trim();
+      if (!text || !selectedId) return;
+      inp.value = ''; btn.disabled = true; document.getElementById('mChatSuggest').classList.add('hidden');
+      mchatAdd(text, 'me'); const wait = mchatAdd('Thinking…', 'bot');
+      try {
+        const r = await fetch(`${API}/tasks/${selectedId}/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text, history: mchatHist }) });
+        const j = await r.json();
+        wait.textContent = r.ok ? j.reply : (j.detail || 'Something went wrong. Try again.');
+        if (r.ok) { mchatHist.push({ role: 'user', text }, { role: 'assistant', text: j.reply }); mchatHist = mchatHist.slice(-12); }
+      } catch (_) { wait.textContent = 'Network problem. Try again.'; }
+      btn.disabled = false;
+    }
+
+    // ---- website chatbots ----
+    function openChatbots() { openModal('chatbotsModal'); loadChatbots(); }
+    function embedCode(id) { return `<script src="${location.origin}/embed/${id}.js"><\/script>`; }
+    async function loadChatbots() {
+      const box = document.getElementById('cbList');
+      try {
+        const r = await fetch(`${API}/chatbots`); const list = await r.json();
+        if (!list.length) { box.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">No chatbots yet. Create your first one above.</p>'; return; }
+        box.innerHTML = list.map(b => `<div class="trace-card cb-card">
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;">
+            <strong>${esc(b.name)} <span style="font-weight:400;color:var(--text-muted);">· ${esc(b.business_name)}</span></strong>
+            <span style="display:flex;gap:6px;flex-wrap:wrap;">
+              <a class="btn btn-ghost" style="min-height:32px;" target="_blank" rel="noopener" href="/chat/${b.id}">Test chat</a>
+              <button type="button" class="btn btn-ghost" style="min-height:32px;" onclick="copyText(this, ${esc(JSON.stringify(embedCode(b.id)))})">Copy embed code</button>
+              <button type="button" class="btn btn-ghost btn-danger-text" style="min-height:32px;" onclick="deleteChatbot('${b.id}')">Delete</button>
+            </span></div>
+          <code class="cb-code">${esc(embedCode(b.id))}</code></div>`).join('');
+      } catch (_) { box.textContent = 'Could not load chatbots.'; }
+    }
+    async function saveChatbot(e) {
+      e.preventDefault(); const err = document.getElementById('cbErr'); err.textContent = '';
+      const body = { business_name: cbBiz.value.trim(), name: cbName.value.trim(), knowledge: cbKnow.value.trim(), greeting: cbGreet.value.trim() || 'Hi! How can I help you today?', tone: cbTone.value.trim() || 'Friendly and professional', accent: cbAccent.value };
+      const r = await fetch(`${API}/chatbots`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (!r.ok) { err.textContent = 'Could not save. Check all fields (info needs at least 10 characters).'; return; }
+      document.getElementById('cbForm').reset(); document.getElementById('cbAccent').value = '#059669'; loadChatbots();
+    }
+    async function deleteChatbot(id) {
+      if (!confirm('Delete this chatbot? Websites using it will stop showing the chat.')) return;
+      await fetch(`${API}/chatbots/${id}`, { method: 'DELETE' }); loadChatbots();
+    }
   </script>
 </body>
 </html>
