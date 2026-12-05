@@ -1,4 +1,4 @@
-﻿import html
+import html
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import HTMLResponse
@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database.session import get_db
 from app.models.domain import AgentExecution, BrandProfile, Task
 from app.services.ollama_service import ollama_service
+from app.services.markdown_lite import render_markdown
 
 router = APIRouter(tags=["Client Delivery, Analytics & Models"])
 
@@ -123,16 +124,16 @@ async def render_client_report(
     sections_html = ""
     for ex in executions:
         role = html.escape((ex.output_payload or {}).get("role", ex.agent_name))
-        body = html.escape((ex.output_payload or {}).get("response", ""))
+        body = render_markdown((ex.output_payload or {}).get("response", ""))
         dur = f"{(ex.duration_ms / 1000):.1f}s" if ex.duration_ms else "—"
         sections_html += f"""
         <section class="card">
           <div class="badge">STEP {ex.step_order:02d} • {dur}</div>
           <h3>{role}</h3>
-          <pre>{body}</pre>
+          <div class="md">{body}</div>
         </section>"""
 
-    final_exec = html.escape(task.final_output or "Pending final executive approval.")
+    final_exec = render_markdown(task.final_output or "Pending final executive approval.")
     safe_title = html.escape(task.title)
     safe_desc = html.escape(task.description)
     safe_brand = html.escape(brand_name)
@@ -156,7 +157,13 @@ async def render_client_report(
     .card {{ border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; page-break-inside: avoid; }}
     .badge {{ font-size: 11px; font-weight: 700; color: {safe_accent}; }}
     h3 {{ margin: 4px 0 10px; font-size: 16px; }}
-    pre {{ white-space: pre-wrap; font-family: inherit; font-size: 13.5px; line-height: 1.6; margin: 0; color: #1e293b; }}
+    .md {{ font-size: 14px; line-height: 1.65; color: #1e293b; }}
+    .md h2, .md h3, .md h4, .md h5 {{ margin: 16px 0 6px; color: #0f172a; }}
+    .md h2 {{ font-size: 17px; }} .md h3 {{ font-size: 15.5px; }} .md h4, .md h5 {{ font-size: 14px; }}
+    .md p {{ margin: 6px 0; }} .md ul, .md ol {{ margin: 6px 0 10px; padding-left: 22px; }} .md li {{ margin: 3px 0; }}
+    .md hr {{ border: none; border-top: 1px solid #e2e8f0; margin: 14px 0; }}
+    .md blockquote {{ margin: 8px 0; padding: 6px 12px; border-left: 3px solid #cbd5e1; color: #475569; }}
+    .md code {{ background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }}
     .footer {{ margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b; text-align: center; }}
     @media print {{ .print-btn {{ display: none; }} body {{ background: #fff; padding: 0; }} .container {{ box-shadow: none; padding: 0; }} }}
   </style>
@@ -174,9 +181,9 @@ async def render_client_report(
     <div class="exec-box">
       <div class="badge">EXECUTIVE SUMMARY</div>
       <h3>Final Deliverable</h3>
-      <pre>{final_exec}</pre>
+      <div class="md">{final_exec}</div>
     </div>
-    <h2>Full 10-Agent Execution Appendix</h2>
+    <h2>Detailed Agent Outputs</h2>
     {sections_html}
     <div class="footer">{safe_footer}</div>
   </div>
