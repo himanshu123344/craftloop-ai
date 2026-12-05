@@ -1,5 +1,3 @@
-"""Tiny, safe auto-migration so new columns appear on an existing production DB
-without running Alembic by hand. Only ADDs missing columns; never drops anything."""
 import logging
 
 from sqlalchemy import inspect, text
@@ -28,9 +26,15 @@ def _apply(sync_conn) -> list[str]:
     return added
 
 
+def _create_new_tables(sync_conn) -> None:
+    from app.models.domain import Chatbot
+    Chatbot.__table__.create(sync_conn, checkfirst=True)
+
+
 async def ensure_schema() -> None:
     try:
         async with engine.begin() as conn:
+            await conn.run_sync(_create_new_tables)
             added = await conn.run_sync(_apply)
         if added:
             logger.warning("Added missing DB columns: %s", ", ".join(added))
