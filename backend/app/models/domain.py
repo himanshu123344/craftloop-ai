@@ -44,8 +44,9 @@ class Task(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(50), default="pending", index=True)
     webhook_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    selected_agents: Mapped[list[str] | None] = mapped_column(JSON, nullable=True, default=list)
     final_output: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # e.g. "2,3" = only agents 02 and 03 run. NULL = full pipeline (all enabled agents).
+    selected_agents: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
