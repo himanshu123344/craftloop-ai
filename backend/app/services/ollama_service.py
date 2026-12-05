@@ -1,98 +1,136 @@
 import asyncio
+import logging
 import os
 import re
-import httpx
-from app.core.config import settings
 
-ROLE_BOUNDARIES = {
-    "01_intent_planner": "Stay strictly within campaign goals, positioning, and deliverables. Do NOT write final copy or keyword lists.",
-    "02_market_researcher": "Focus ONLY on target audience personas, pain points, and buying triggers. Do NOT generate SEO keyword lists or content calendars.",
-    "03_seo_strategist": "Focus ONLY on search intent, primary/secondary keywords, and on-page SEO structure. Do NOT write social posts or emails.",
-    "04_content_architect": "Focus ONLY on content pillars, funnel structure, and outline mapping.",
-    "05_conversion_copywriter": "Focus ONLY on landing page headlines, value propositions, and CTA copy.",
-    "06_social_creator": "Focus ONLY on short-form social hooks, post captions, and visual concepts.",
-    "07_email_marketer": "Focus ONLY on email subject lines, preview text, and email body sequences.",
-    "08_qa_auditor": "Audit outputs for brand alignment and factual accuracy. Flag any unverified claims.",
-}
+import httpx
+
+from app.core.config import settings
+from app.services.markdown_lite import normalize_output
+
+logger = logging.getLogger("craftloop.llm")
+
+OUTPUT_RULES = (
+    "OUTPUT RULES:\n"
+    "- Write like an experienced human consultant talking to a client: clear, warm, direct. No robotic filler.\n"
+    "- Return ONLY the final deliverable. Never show your thinking, drafts, scratchpad or character counts.\n"
+    "- Use short headings and bullet points. NEVER use tables or the | character for layout.\n"
+    "- Be specific (concrete examples and next steps) instead of generic advice.\n"
+    "- NEVER invent facts: no made-up customer quotes, testimonials, statistics, search volumes, prices, "
+    "competitor numbers or company details. If you do not have data, label it clearly as an "
+    "'estimate' or 'needs verification'.\n"
+    "- Describe a website or company ONLY using the 'Website Content' provided. If none was provided or it "
+    "could not be read, say so instead of guessing."
+)
+
+THINK_RE = re.compile(r"<think>.*?</think>", flags=re.DOTALL | re.IGNORECASE)
+RETRY_STATUS = {408, 409, 425, 429, 500, 502, 503, 504}
+
+
+class LLMEmptyOutputError(RuntimeError):
+    """Model kept returning empty content after all retries."""
+
+
+def _clean(text: str | None) -> str:
+    text = text or ""
+    text = THINK_RE.sub("", text)
+    # unclosed <think> (model cut off while thinking)
+    text = re.sub(r"<think>.*", "", text, flags=re.DOTALL | re.IGNORECASE)
+    return text.strip()
 
 
 class OllamaService:
+    """Hybrid LLM client: OpenRouter in production, local Ollama in development.
+
+    Class name kept as-is so existing imports keep working.
+    """
+
     def __init__(self) -> None:
         self.base_url = settings.OLLAMA_BASE_URL.rstrip("/")
         self.model = settings.OLLAMA_MODEL
         self.timeout = settings.OLLAMA_TIMEOUT
-        self.openrouter_api_key = os.getenv("OPENROUTER_API_KEY", "").strip()
+        self.openrouter_api_key = (
+            settings.OPENROUTER_API_KEY or os.getenv("OPENROUTER_API_KEY", "")
+        ).strip()
+        self.openrouter_model = settings.OPENROUTER_MODEL
+        self.max_retries = max(1, settings.LLM_MAX_RETRIES)
 
-    async def generate(
-        self,
-        system_prompt: str,
-        user_prompt: str,
-        max_tokens: int = 500,
-        agent_key: str = "",
-    ) -> str:
-        role_rule = ROLE_BOUNDARIES.get(agent_key, "Stay strictly within your assigned agent role.")
-        clean_system = (
-            f"{system_prompt}\n\n"
-            "STRICT RULES:\n"
-            f"1. ROLE BOUNDARY: {role_rule}\n"
-            "2. ZERO HALLUCINATION: Use ONLY facts from the user brief or [VERIFIED WEBSITE DATA]. "
-            "NEVER invent fake customer quotes, testimonials, revenue numbers, or brand case studies. "
-            "If a metric is missing, write '[Insert Verified Metric]'.\n"
-            "3. FORMATTING: Return ONLY the final polished output. Never include internal thinking. "
-            "Do NOT use Markdown pipe tables (|---|); use clean headings (##) and bullet points (-) instead."
-        )
+    async def generate(self, system_prompt: str, user_prompt: str, max_tokens: int = 450) -> str:
+        system = f"{system_prompt}\n\n{OUTPUT_RULES}"
+        last_error: Exception | None = None
 
-        if self.openrouter_api_key:
-            headers = {
-                "Authorization": f"Bearer {self.openrouter_api_key}",
-                "Content-Type": "application/json",
-            }
-            payload = {
-                "model": "openrouter/free",
-                "messages": [
-                    {"role": "system", "content": clean_system},
-                    {"role": "user", "content": user_prompt},
-                ],
-                "max_tokens": max(max_tokens, 600),
-                "temperature": 0.3,
-            }
+        for attempt in range(1, self.max_retries + 1):
+            try:
+                if self.openrouter_api_key:
+                    text = await self._openrouter(system, user_prompt, max_tokens, attempt)
+                else:
+                    text = await self._ollama(system, user_prompt, max_tokens)
+                if text:
+                    return normalize_output(text)
+                last_error = LLMEmptyOutputError("Model returned empty output")
+                logger.warning("Empty LLM output (attempt %s/%s)", attempt, self.max_retries)
+            except httpx.HTTPStatusError as exc:
+                last_error = exc
+                if exc.response.status_code not in RETRY_STATUS:
+                    raise
+                logger.warning("LLM HTTP %s (attempt %s/%s)", exc.response.status_code, attempt, self.max_retries)
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                last_error = exc
+                logger.warning("LLM network error %r (attempt %s/%s)", exc, attempt, self.max_retries)
 
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
-                for attempt in range(4):
-                    response = await client.post(
-                        "https://openrouter.ai/api/v1/chat/completions",
-                        headers=headers,
-                        json=payload,
-                    )
-                    if response.status_code == 429 and attempt < 3:
-                        retry_after = int(response.headers.get("Retry-After", 0))
-                        wait_sec = max(retry_after, 6 * (attempt + 1))
-                        await asyncio.sleep(wait_sec)
-                        continue
+            if attempt < self.max_retries:
+                await asyncio.sleep(min(2 ** attempt, 10))  # 2s, 4s, 8s...
 
-                    response.raise_for_status()
-                    data = response.json()
-                    message = data.get("choices", [{}])[0].get("message", {})
-                    content = message.get("content") or ""
-                    content = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()
-                    return content or "Deliverable generated."
+        if isinstance(last_error, LLMEmptyOutputError):
+            raise LLMEmptyOutputError(
+                "The AI model returned empty output several times. "
+                "Click Run / Resume to retry, or pick a different model."
+            )
+        raise RuntimeError(f"The AI model is not responding right now ({last_error}). Click Run / Resume to retry.")
 
+    async def _openrouter(self, system: str, user: str, max_tokens: int, attempt: int) -> str:
+        headers = {
+            "Authorization": f"Bearer {self.openrouter_api_key}",
+            "Content-Type": "application/json",
+            "X-Title": settings.APP_NAME,
+        }
+        payload = {
+            "model": self.openrouter_model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            # reasoning models spend tokens on thinking first, so leave generous room
+            "max_tokens": max(max_tokens, 1200),
+            "temperature": 0.5,
+        }
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            response = await client.post(
+                "https://openrouter.ai/api/v1/chat/completions", headers=headers, json=payload
+            )
+            response.raise_for_status()
+            data = response.json()
+        if data.get("error"):  # OpenRouter sometimes returns 200 + error body
+            raise httpx.TransportError(str(data["error"])[:200])
+        choices = data.get("choices") or [{}]
+        message = (choices[0] or {}).get("message") or {}
+        return _clean(message.get("content"))
+
+    async def _ollama(self, system: str, user: str, max_tokens: int) -> str:
         payload = {
             "model": self.model,
             "messages": [
-                {"role": "system", "content": clean_system},
-                {"role": "user", "content": user_prompt},
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
             ],
             "stream": False,
-            "options": {"temperature": 0.3, "num_ctx": 2048, "num_predict": max_tokens},
+            "options": {"temperature": 0.5, "num_ctx": 4096, "num_predict": max_tokens},
         }
         async with httpx.AsyncClient(timeout=self.timeout) as client:
             response = await client.post(f"{self.base_url}/api/chat", json=payload)
             response.raise_for_status()
             data = response.json()
-            content = data.get("message", {}).get("content") or ""
-            content = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()
-            return content or "Deliverable generated."
+        return _clean((data.get("message") or {}).get("content"))
 
 
 ollama_service = OllamaService()
