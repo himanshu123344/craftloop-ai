@@ -15,6 +15,7 @@ from app.api.tasks import router as tasks_router
 from app.api.agents import router as agents_router
 from app.api.studio_extras import router as extras_router
 from app.api.web_builder import router as web_builder_router
+from app.api.chat import router as chat_router, public_router as chat_public_router
 from app.services.scheduler_service import start_scheduler, stop_scheduler
 from app.database.session import AsyncSessionLocal
 from app.database.ensure_schema import ensure_schema
@@ -114,6 +115,8 @@ app.include_router(tasks_router, prefix=settings.API_V1_PREFIX)
 app.include_router(agents_router, prefix=settings.API_V1_PREFIX)
 app.include_router(extras_router, prefix=settings.API_V1_PREFIX)
 app.include_router(web_builder_router, prefix=settings.API_V1_PREFIX)
+app.include_router(chat_router, prefix=settings.API_V1_PREFIX)
+app.include_router(chat_public_router)
 
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 FRONTEND_INDEX = FRONTEND_DIR / "index.html"
