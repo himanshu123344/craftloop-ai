@@ -907,3 +907,8 @@ details.acc > summary:hover { background: rgba(148,163,184,.08); }
 details.acc[open] > summary .acc-chev { transform: rotate(180deg); }
 .acc-body { padding: 4px 16px 14px; border-top: 1px solid rgba(148,163,184,.15); }
 .acc-actions { display: flex; justify-content: flex-end; margin: 8px 0 0; }
+
+.gen-img { margin: 10px 0; } .gen-img img { display: block; width: 100%; max-width: 420px; border-radius: 12px; background: #f1f5f9; min-height: 120px; }
+.gen-img figcaption { font-size: 11.5px; color: var(--text-muted); margin-top: 4px; }
+.gen-img.img-failed img { display: none; } .gen-img.img-failed figcaption::before { content: "Image could not load — try Resume or open the link. "; }
+.md p, .md li { max-width: 70ch; }
