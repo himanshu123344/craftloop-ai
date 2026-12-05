@@ -145,6 +145,12 @@ class OllamaService:
             response = await client.post(
                 self.chat_url, headers=headers, json=payload
             )
+            if response.status_code >= 400 and response.status_code not in RETRY_STATUS:
+                detail = (response.text or "")[:300].replace("\n", " ")
+                raise RuntimeError(
+                    f"The AI provider rejected the request (HTTP {response.status_code}): {detail} "
+                    "- check LLM_MODEL (exact model name), LLM_API_KEY and LLM_BASE_URL on Render."
+                )
             response.raise_for_status()
             data = response.json()
         if data.get("error"):  # OpenRouter sometimes returns 200 + error body
