@@ -1314,6 +1314,11 @@
     }
 
     // Safe Markdown -> HTML (everything is escaped first). Tables become simple bullets.
+    function imageHtml(prompt) {
+      const clean = prompt.replace(/[*_`]/g, '').trim();
+      const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(clean.slice(0, 300) + ', clean modern social media photo, no text') + '?width=768&height=768&nologo=true';
+      return `<figure class="gen-img"><img src="${url}" alt="${esc(clean.slice(0, 120))}" loading="lazy" onerror="this.parentNode.classList.add('img-failed')"><figcaption>AI-generated visual idea · <a href="${url}" target="_blank" rel="noopener">open / download</a></figcaption></figure>`;
+    }
     function renderMarkdown(src) {
       let text = String(src ?? '');
       // turn markdown pipe-tables into bullets
@@ -1350,6 +1355,7 @@
         const l = raw.trim();
         let m;
         if (!l) { flush(); closeList(); return; }
+        if ((m = l.match(/^[-*•\s]*\**image\**\s*:\**\s*(.{8,400})$/i))) { flush(); closeList(); html.push(imageHtml(m[1])); return; }
         if ((m = l.match(/^(#{1,6})\s+(.*)$/))) { flush(); closeList(); const lv = Math.min(m[1].length + 1, 5); html.push(`<h${lv}>${inline(m[2])}</h${lv}>`); return; }
         if (/^(-{3,}|\*{3,}|_{3,})$/.test(l)) { flush(); closeList(); html.push('<hr>'); return; }
         if ((m = l.match(/^[-*•]\s+(.*)$/))) { flush(); if (list !== 'ul') { closeList(); html.push('<ul>'); list = 'ul'; } html.push(`<li>${inline(m[1])}</li>`); return; }
