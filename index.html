@@ -394,6 +394,7 @@
           <a id="dReportBtn" href="#" target="_blank" class="btn btn-ghost">Client Report / PDF</a>
           <a id="dExportBtn" href="#" target="_blank" class="btn btn-ghost">Export .MD</a>
           <button type="button" onclick="triggerRunSelected()" class="btn btn-gradient" style="min-height:36px;">Run / Resume</button>
+          <button type="button" onclick="deleteMission(selectedId)" class="btn btn-ghost btn-danger-text">Delete</button>
           <button type="button" onclick="closeModal('detailModal')" class="btn btn-ghost">Close</button>
         </div>
       </div>
@@ -410,7 +411,7 @@
 
       <div id="dFinalBox" class="trace-card hidden" style="border-color:#a7f3d0;">
         <strong id="dFinalTitle" style="color:var(--emerald-bright);font-size:12px;">EXECUTIVE DELIVERABLE • AGENT 10</strong>
-        <pre id="dFinalText" class="trace-pre"></pre>
+        <div id="dFinalText" class="md"></div>
       </div>
 
       <div id="dExecList"></div>
@@ -484,6 +485,19 @@
           <label class="field-label" for="descInput">Objective &amp; Deliverables</label>
           <textarea id="descInput" rows="3" class="field-input" required placeholder="Who is it for, what are you selling, which platform, what tone, what result do you want?"></textarea>
           <p class="field-hint">Tip: the more specific the brief (audience, offer, tone), the better the result.</p>
+        </div>
+        <div>
+          <label class="field-label">Which agents should work on this mission?</label>
+          <div class="preset-row" id="agentPresets">
+            <button type="button" class="template-chip is-active" data-preset="all">Full campaign (all 10)</button>
+            <button type="button" class="template-chip" data-preset="2">Research only</button>
+            <button type="button" class="template-chip" data-preset="3">SEO only</button>
+            <button type="button" class="template-chip" data-preset="4,5">Website content</button>
+            <button type="button" class="template-chip" data-preset="6">Social only</button>
+            <button type="button" class="template-chip" data-preset="7">Email only</button>
+          </div>
+          <div class="agent-grid" id="agentPicker"></div>
+          <p class="field-hint">Only the ticked agents will work. Agent 09 asks for your approval and Agent 10 builds the final report; untick them if you just want the raw result.</p>
         </div>
         <div>
           <label class="field-label" for="webhookInput">Webhook URL (Optional)</label>
@@ -884,13 +898,14 @@
             <div class="mission-info">
               <span class="status-dot ${m.dot}" aria-hidden="true"></span>
               <div class="mission-text">
-                <h3 class="mission-title">${t.title}</h3>
-                <p class="mission-desc">${t.description}</p>
+                <h3 class="mission-title">${esc(t.title)}</h3>
+                <p class="mission-desc">${esc(t.description)}</p>
               </div>
             </div>
             <div class="mission-actions">
               <span class="status-badge ${m.badge}">${t.status}</span>
               <a href="#mission-${t.id}" onclick="inspectMission('${t.id}'); return false;" class="btn ${m.btn}">${m.cta}</a>
+              <button type="button" onclick="deleteMission('${t.id}')" class="btn btn-ghost btn-danger-text" title="Delete this mission" aria-label="Delete mission">Delete</button>
             </div>
           </li>`;
       }).join('');
@@ -905,7 +920,7 @@
       if (!res.ok) return;
       const t = await res.json();
       document.getElementById('dTitle').textContent = t.title;
-      document.getElementById('dDesc').textContent = t.description;
+      document.getElementById('dDesc').textContent = t.description + (t.selected_agents ? `  •  Agents: ${t.selected_agents.split(',').map(n => n.padStart(2, '0')).join(', ')}` : '');
       document.getElementById('dExportBtn').href = `${API}/tasks/${t.id}/export`;
       document.getElementById('dReportBtn').href = buildReportUrl(t.id);
 
@@ -919,7 +934,7 @@
         const ft = document.getElementById('dFinalTitle');
         ft.textContent = failed ? 'WHAT HAPPENED • PRESS RUN / RESUME TO CONTINUE' : 'EXECUTIVE DELIVERABLE • AGENT 10';
         ft.style.color = failed ? 'var(--rose)' : 'var(--emerald-bright)';
-        document.getElementById('dFinalText').textContent = t.final_output;
+        document.getElementById('dFinalText').innerHTML = renderMarkdown(t.final_output);
         finalBox.classList.remove('hidden');
       } else {
         finalBox.classList.add('hidden');
@@ -927,7 +942,7 @@
 
       const sorted = (t.executions || []).sort((a, b) => a.step_order - b.step_order);
       document.getElementById('dExecList').innerHTML = sorted.length
-        ? sorted.map(e => `<div class="trace-card"><strong>0${e.step_order} • ${(e.output_payload?.role || e.agent_name)}</strong><pre class="trace-pre">${e.output_payload?.response || 'Running...'}</pre></div>`).join('')
+        ? sorted.map(e => `<div class="trace-card"><strong>${String(e.step_order).padStart(2, '0')} • ${esc(e.output_payload?.role || e.agent_name)}</strong><div class="md">${renderMarkdown(e.output_payload?.response || 'Running...')}</div></div>`).join('')
         : '<p style="color:var(--text-muted);font-size:13px;">Click "Run / Resume" to start the 10-agent pipeline.</p>';
     }
 
@@ -1111,8 +1126,10 @@
           description: document.getElementById('descInput').value.trim(),
           brand_id: document.getElementById('brandSelect').value || null,
           webhook_url: document.getElementById('webhookInput').value.trim() || null,
+          agents: pickedAgents(),
         })
       });
+      if (!res.ok) { alert('Could not create the mission. Please check the details and try again.'); return; }
       const task = await res.json();
       await fetch(`${API}/tasks/${task.id}/run`, { method: 'POST' });
       closeModal('missionModal');
@@ -1160,6 +1177,96 @@
       else if (h === '#brand-vault') openModal('brandModal');
       else if (h === '#telemetry') openTelemetryModal();
       else if (h === '#agency-branding') openBrandingModal();
+    }
+
+    function esc(v) {
+      return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // Safe Markdown -> HTML (everything is escaped first). Tables become simple bullets.
+    function renderMarkdown(src) {
+      let text = String(src ?? '');
+      // turn markdown pipe-tables into bullets
+      const lines = text.split('\n'), out = [];
+      const isRow = l => /^\s*\|.*\|\s*$/.test(l);
+      const isSep = l => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l);
+      const cells = l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+      for (let i = 0; i < lines.length; i++) {
+        if (!isRow(lines[i])) { out.push(lines[i]); continue; }
+        const block = [];
+        while (i < lines.length && isRow(lines[i])) block.push(lines[i++]);
+        i--;
+        let header = null, rows = block;
+        if (block.length > 1 && isSep(block[1])) { header = cells(block[0]); rows = block.slice(2); }
+        rows.filter(r => !isSep(r)).forEach(r => {
+          const c = cells(r);
+          if (header && header.length === c.length) {
+            const rest = header.slice(1).map((h, k) => c[k + 1] ? `${h}: ${c[k + 1]}` : '').filter(Boolean);
+            out.push('- ' + c[0] + (rest.length ? ' — ' + rest.join('; ') : ''));
+          } else out.push('- ' + c.filter(Boolean).join(' — '));
+        });
+      }
+      text = out.join('\n');
+
+      const inline = t => esc(t)
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/(^|[^\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])/g, '$1<em>$2</em>');
+      const html = [];
+      let para = [], list = null;
+      const flush = () => { if (para.length) { html.push('<p>' + para.map(inline).join('<br>') + '</p>'); para = []; } };
+      const closeList = () => { if (list) { html.push(`</${list}>`); list = null; } };
+      text.split('\n').forEach(raw => {
+        const l = raw.trim();
+        let m;
+        if (!l) { flush(); closeList(); return; }
+        if ((m = l.match(/^(#{1,6})\s+(.*)$/))) { flush(); closeList(); const lv = Math.min(m[1].length + 1, 5); html.push(`<h${lv}>${inline(m[2])}</h${lv}>`); return; }
+        if (/^(-{3,}|\*{3,}|_{3,})$/.test(l)) { flush(); closeList(); html.push('<hr>'); return; }
+        if ((m = l.match(/^[-*•]\s+(.*)$/))) { flush(); if (list !== 'ul') { closeList(); html.push('<ul>'); list = 'ul'; } html.push(`<li>${inline(m[1])}</li>`); return; }
+        if ((m = l.match(/^\d+[.)]\s+(.*)$/))) { flush(); if (list !== 'ol') { closeList(); html.push('<ol>'); list = 'ol'; } html.push(`<li>${inline(m[1])}</li>`); return; }
+        if ((m = l.match(/^>\s?(.*)$/))) { flush(); closeList(); html.push(`<blockquote>${inline(m[1])}</blockquote>`); return; }
+        closeList(); para.push(l);
+      });
+      flush(); closeList();
+      return html.join('');
+    }
+
+    // ---- Agent picker (which agents work on a mission) ----
+    const AGENT_LABELS = {
+      1: 'Strategy Planner', 2: 'Market Researcher', 3: 'SEO Strategist', 4: 'Content Architect', 5: 'Copywriter',
+      6: 'Social Creator', 7: 'Email Marketer', 8: 'QA Auditor', 9: 'Approval Reviewer', 10: 'Final Report'
+    };
+    function renderAgentPicker() {
+      const box = document.getElementById('agentPicker');
+      if (!box) return;
+      box.innerHTML = Object.entries(AGENT_LABELS).map(([n, name]) =>
+        `<label class="agent-pick"><input type="checkbox" value="${n}" checked /> <span>${String(n).padStart(2, '0')} ${name}</span></label>`
+      ).join('');
+      box.addEventListener('change', () => markPreset(null));
+      document.querySelectorAll('#agentPresets [data-preset]').forEach(btn => btn.addEventListener('click', () => {
+        const want = btn.dataset.preset === 'all' ? Object.keys(AGENT_LABELS) : btn.dataset.preset.split(',');
+        box.querySelectorAll('input').forEach(cb => { cb.checked = want.includes(cb.value); });
+        markPreset(btn);
+      }));
+    }
+    function markPreset(active) {
+      document.querySelectorAll('#agentPresets [data-preset]').forEach(b => b.classList.toggle('is-active', b === active));
+    }
+    function pickedAgents() {
+      const vals = [...document.querySelectorAll('#agentPicker input:checked')].map(cb => parseInt(cb.value, 10));
+      if (vals.length === 0 || vals.length === 10) return null;  // none/all = full pipeline
+      return vals;
+    }
+    renderAgentPicker();
+
+    async function deleteMission(id) {
+      if (!id) return;
+      if (!confirm('Delete this mission and all its agent outputs? This cannot be undone.')) return;
+      const res = await fetch(`${API}/tasks/${id}`, { method: 'DELETE' });
+      if (!res.ok && res.status !== 404) { alert('Could not delete the mission. Please try again.'); return; }
+      if (selectedId === id) { selectedId = null; closeModal('detailModal'); }
+      tasksCache = tasksCache.filter(t => t.id !== id);
+      await syncAll();
     }
 
     const MISSION_TEMPLATES = [
