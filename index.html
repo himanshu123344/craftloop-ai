@@ -393,7 +393,7 @@
         <div style="display:flex;gap:8px;align-items:center;">
           <a id="dReportBtn" href="#" target="_blank" class="btn btn-ghost">Client Report / PDF</a>
           <a id="dExportBtn" href="#" target="_blank" class="btn btn-ghost">Export .MD</a>
-          <button type="button" onclick="triggerRunSelected()" class="btn btn-gradient" style="min-height:36px;">Run / Resume</button>
+          <button type="button" id="dRunBtn" onclick="triggerRunSelected()" class="btn btn-gradient" style="min-height:36px;">Start pipeline</button>
           <button type="button" onclick="deleteMission(selectedId)" class="btn btn-ghost btn-danger-text">Delete</button>
           <button type="button" onclick="closeModal('detailModal')" class="btn btn-ghost">Close</button>
         </div>
@@ -932,7 +932,7 @@
       if (t.final_output) {
         const failed = t.status === 'failed';
         const ft = document.getElementById('dFinalTitle');
-        ft.textContent = failed ? 'WHAT HAPPENED • PRESS RUN / RESUME TO CONTINUE' : 'EXECUTIVE DELIVERABLE • AGENT 10';
+        ft.textContent = failed ? 'WHAT HAPPENED • PRESS RESUME TO CONTINUE' : 'EXECUTIVE DELIVERABLE • AGENT 10';
         ft.style.color = failed ? 'var(--rose)' : 'var(--emerald-bright)';
         document.getElementById('dFinalText').innerHTML = renderMarkdown(t.final_output);
         finalBox.classList.remove('hidden');
@@ -941,14 +941,79 @@
       }
 
       const sorted = (t.executions || []).sort((a, b) => a.step_order - b.step_order);
-      document.getElementById('dExecList').innerHTML = sorted.length
-        ? sorted.map(e => `<div class="trace-card"><strong>${String(e.step_order).padStart(2, '0')} • ${esc(e.output_payload?.role || e.agent_name)}</strong><div class="md">${renderMarkdown(e.output_payload?.response || 'Running...')}</div></div>`).join('')
-        : '<p style="color:var(--text-muted);font-size:13px;">Click "Run / Resume" to start the 10-agent pipeline.</p>';
+      const isRunning = ['running', 'queued', 'approved_to_finalize'].includes(t.status);
+      updateRunButton(t, sorted, isRunning);
+
+      let html = isRunning ? progressHtml(t, sorted) : '';
+      html += sorted.map(e => {
+        const label = `${String(e.step_order).padStart(2, '0')} • ${esc(e.output_payload?.role || AGENT_LABELS[e.step_order] || e.agent_name)}`;
+        if (e.output_payload?.response) return `<div class="trace-card"><strong>${label}</strong><div class="md">${renderMarkdown(e.output_payload.response)}</div></div>`;
+        return isRunning ? workingCardHtml(e.step_order) : '';
+      }).join('');
+      if (isRunning && !sorted.some(e => !e.output_payload?.response)) html += workingCardHtml(null);
+      if (!html) html = '<p style="color:var(--text-muted);font-size:13px;">Press <strong>Start pipeline</strong> to put your agents to work.</p>';
+      document.getElementById('dExecList').innerHTML = html;
+    }
+
+    // ---- friendly "agents at work" visuals ----
+    const WORK_STYLE = {
+      1: ['🧭', ['Mapping out your strategy…', 'Setting goals and KPIs…', 'Choosing the winning angle…']],
+      2: ['🔍', ['Reading your website…', 'Studying your customers…', 'Spotting market gaps…']],
+      3: ['🎯', ['Hunting high-value keywords…', 'Checking search intent…', 'Finding quick SEO wins…']],
+      4: ['🏗️', ['Sketching the page structure…', 'Planning headings and flow…', 'Placing the call-to-action…']],
+      5: ['✍️', ['Writing headlines that convert…', 'Polishing the offer…', 'Testing button text ideas…']],
+      6: ['🎬', ['Cooking up Reel hooks…', 'Writing captions…', 'Planning your 5-day posts…']],
+      7: ['✉️', ['Drafting your email sequence…', 'Picking subject lines…', 'Warming up the welcome email…']],
+      8: ['🕵️', ['Checking quality…', 'Hunting risky claims…', 'Making sure it sounds on-brand…']],
+      9: ['✅', ['Scoring the work…', 'Preparing your sign-off summary…', 'Listing what to fix…']],
+      10: ['📊', ['Compiling your client report…', 'Formatting the final document…', 'Adding the action plan…']],
+    };
+    function workingCardHtml(step) {
+      const [emoji, msgs] = WORK_STYLE[step] || ['🚀', ['Warming up the agents…', 'Getting everything ready…', 'Launching the pipeline…']];
+      const title = step ? `${String(step).padStart(2, '0')} • ${AGENT_LABELS[step] || 'Agent'} is working` : 'Starting the pipeline';
+      return `<div class="working-card" role="status" aria-live="polite">
+        <div class="work-emoji" aria-hidden="true">${emoji}</div>
+        <div class="work-body">
+          <strong>${title}</strong>
+          <div class="work-msgs">${msgs.map((m, i) => `<span style="animation-delay:${i * 3}s">${m}</span>`).join('')}</div>
+          <div class="work-bar" aria-hidden="true"><span></span></div>
+        </div></div>`;
+    }
+    function planSteps(t) {
+      if (t.selected_agents) return t.selected_agents.split(',').map(n => parseInt(n, 10));
+      return [1, 2, 3, 4, 5, 6, 7, 8, 9];   // report (agent 10) comes after your approval
+    }
+    function progressHtml(t, sorted) {
+      const plan = planSteps(t);
+      const done = sorted.filter(e => e.output_payload?.response && plan.includes(e.step_order)).length;
+      const pct = Math.min(100, Math.round((done / Math.max(plan.length, 1)) * 100));
+      const dots = plan.map(n => {
+        const ok = sorted.some(e => e.step_order === n && e.output_payload?.response);
+        return `<span class="pdot ${ok ? 'is-done' : ''}" title="Agent ${String(n).padStart(2, '0')}">${String(n).padStart(2, '0')}</span>`;
+      }).join('');
+      return `<div class="progress-card"><div class="progress-top"><strong>Progress: ${done} of ${plan.length} agents done</strong><span>${pct}%</span></div>
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div><div class="pdots">${dots}</div></div>`;
+    }
+    function updateRunButton(t, sorted, isRunning) {
+      const btn = document.getElementById('dRunBtn');
+      if (!btn) return;
+      btn.disabled = false;
+      btn.classList.remove('hidden');
+      const doneSteps = new Set(sorted.filter(e => e.output_payload?.response).map(e => e.step_order));
+      if (isRunning) { btn.textContent = 'Running…'; btn.disabled = true; return; }
+      if (t.status === 'completed' || t.status === 'awaiting_approval') { btn.classList.add('hidden'); return; }
+      if (doneSteps.size === 0) { btn.textContent = '▶ Start pipeline'; btn.title = 'Start the agents'; return; }
+      const next = planSteps(t).concat(t.selected_agents ? [] : [10]).find(n => !doneSteps.has(n));
+      btn.textContent = next ? `↻ Resume from step ${String(next).padStart(2, '0')}` : '↻ Resume';
+      btn.title = 'Continue from where it stopped. Finished steps are kept.';
     }
 
     async function triggerRunSelected() {
       if (!selectedId) return;
+      const btn = document.getElementById('dRunBtn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Starting…'; }
       await fetch(`${API}/tasks/${selectedId}/run`, { method: 'POST' });
+      await new Promise(r => setTimeout(r, 800));   // give the server a moment to switch to "running"
       await inspectMission(selectedId);
       await syncAll();
     }
@@ -1223,7 +1288,7 @@
         if ((m = l.match(/^(#{1,6})\s+(.*)$/))) { flush(); closeList(); const lv = Math.min(m[1].length + 1, 5); html.push(`<h${lv}>${inline(m[2])}</h${lv}>`); return; }
         if (/^(-{3,}|\*{3,}|_{3,})$/.test(l)) { flush(); closeList(); html.push('<hr>'); return; }
         if ((m = l.match(/^[-*•]\s+(.*)$/))) { flush(); if (list !== 'ul') { closeList(); html.push('<ul>'); list = 'ul'; } html.push(`<li>${inline(m[1])}</li>`); return; }
-        if ((m = l.match(/^\d+[.)]\s+(.*)$/))) { flush(); if (list !== 'ol') { closeList(); html.push('<ol>'); list = 'ol'; } html.push(`<li>${inline(m[1])}</li>`); return; }
+        if ((m = l.match(/^(\d+)[.)]\s+(.*)$/))) { flush(); if (list !== 'ol') { closeList(); html.push(+m[1] === 1 ? '<ol>' : `<ol start="${+m[1]}">`); list = 'ol'; } html.push(`<li>${inline(m[2])}</li>`); return; }
         if ((m = l.match(/^>\s?(.*)$/))) { flush(); closeList(); html.push(`<blockquote>${inline(m[1])}</blockquote>`); return; }
         closeList(); para.push(l);
       });
