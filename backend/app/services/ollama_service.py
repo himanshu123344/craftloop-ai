@@ -27,6 +27,17 @@ THINK_RE = re.compile(r"<think>.*?</think>", flags=re.DOTALL | re.IGNORECASE)
 RETRY_STATUS = {408, 409, 425, 429, 500, 502, 503, 504}
 
 
+def trim_incomplete(text: str) -> str:
+    """When the model hit its token limit it stops mid-sentence. Drop the broken last line."""
+    lines = text.rstrip().split("\n")
+    while len(lines) > 1:
+        last = lines[-1].strip()
+        if not last or last.endswith((".", "!", "?", ":", ")", '"', "'", "”", "*", "`")) and not last.endswith('**"'):
+            break
+        lines.pop()
+    return "\n".join(lines).rstrip()
+
+
 class LLMEmptyOutputError(RuntimeError):
     """Model kept returning empty content after all retries."""
 
@@ -100,8 +111,9 @@ class OllamaService:
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
-            # reasoning models spend tokens on thinking first, so leave generous room
-            "max_tokens": max(max_tokens, 1200),
+            # reasoning models spend tokens on thinking first (and then return EMPTY text if they run out),
+            # so leave generous room
+            "max_tokens": max(max_tokens, 2500),
             "temperature": 0.5,
         }
         async with httpx.AsyncClient(timeout=self.timeout) as client:
@@ -114,7 +126,11 @@ class OllamaService:
             raise httpx.TransportError(str(data["error"])[:200])
         choices = data.get("choices") or [{}]
         message = (choices[0] or {}).get("message") or {}
-        return _clean(message.get("content"))
+        text = _clean(message.get("content"))
+        if text and (choices[0] or {}).get("finish_reason") == "length":
+            logger.warning("LLM output hit the token limit; trimming the unfinished last line")
+            text = trim_incomplete(text)
+        return text
 
     async def _ollama(self, system: str, user: str, max_tokens: int) -> str:
         payload = {
