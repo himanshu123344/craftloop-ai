@@ -64,6 +64,14 @@ class OllamaService:
             settings.OPENROUTER_API_KEY or os.getenv("OPENROUTER_API_KEY", "")
         ).strip()
         self.openrouter_model = settings.OPENROUTER_MODEL
+        # your own OpenAI-compatible provider wins over OpenRouter when LLM_API_KEY is set
+        custom_key = (settings.LLM_API_KEY or os.getenv("LLM_API_KEY", "")).strip()
+        if custom_key:
+            self.openrouter_api_key = custom_key
+            self.openrouter_model = (settings.LLM_MODEL or "").strip() or self.openrouter_model
+            self.chat_url = (settings.LLM_BASE_URL or "https://openrouter.ai/api/v1").strip().rstrip("/") + "/chat/completions"
+        else:
+            self.chat_url = "https://openrouter.ai/api/v1/chat/completions"
         self.max_retries = max(1, settings.LLM_MAX_RETRIES)
 
     async def generate(self, system_prompt: str, user_prompt: str, max_tokens: int = 450) -> str:
@@ -111,9 +119,8 @@ class OllamaService:
             )
         if isinstance(last_error, httpx.HTTPStatusError) and last_error.response.status_code == 429:
             raise RuntimeError(
-                "The free AI model is busy or today's free limit is used up (rate limit). "
-                "Wait a minute and press Resume. For steady use, add a few credits on OpenRouter "
-                "or set a different OPENROUTER_MODEL."
+                "The AI provider is busy or the free limit is used up (rate limit). "
+                "Wait a minute and press Resume, or connect your own provider (LLM_API_KEY, LLM_BASE_URL, LLM_MODEL) on Render."
             )
         raise RuntimeError(f"The AI model is not responding right now ({last_error}). Click Run / Resume to retry.")
 
@@ -136,7 +143,7 @@ class OllamaService:
         }
         async with httpx.AsyncClient(timeout=self.timeout) as client:
             response = await client.post(
-                "https://openrouter.ai/api/v1/chat/completions", headers=headers, json=payload
+                self.chat_url, headers=headers, json=payload
             )
             response.raise_for_status()
             data = response.json()
