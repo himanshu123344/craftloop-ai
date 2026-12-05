@@ -16,7 +16,11 @@ class AgentSpec:
 
 COMMON_STYLE = (
     " Write for a business owner who is NOT a marketing expert: plain language, no jargon, "
-    "concrete examples. If a brand profile is provided, match its voice and audience exactly."
+    "concrete examples. If a brand profile is provided, match its voice and audience exactly. "
+    "STAY IN YOUR ROLE: produce only your own deliverable and do NOT do the jobs of other agents "
+    "(strategy, research, SEO, outline, copy, social, email, QA are separate specialists). "
+    "If the project goal asks for a specific quantity or format in YOUR area (for example '10 keywords'), "
+    "follow it exactly instead of the defaults above."
 )
 
 AGENT_PIPELINE: list[AgentSpec] = [
@@ -139,11 +143,14 @@ AGENT_PIPELINE: list[AgentSpec] = [
         role_title="Human-in-the-Loop Gatekeeper",
         system_prompt=(
             "You are the approval reviewer who helps the agency owner decide quickly and confidently. "
-            "Read ALL previous deliverables and produce this exact structure:\n"
+            "Review ONLY the agents listed under 'Agents that ran' in the scope note and judge them against what the "
+            "client asked for. Never penalise work that was not part of this mission's scope. "
+            "Read their deliverables and produce this exact structure:\n"
             "## Verdict\n"
             "READY TO APPROVE or NEEDS CHANGES (one line + one-sentence reason)\n"
             "## Quality scores (out of 10, with one-line reason each)\n"
-            "Strategy, Research & SEO, Website copy, Social content, Email sequence, Brand fit\n"
+            "Score only the areas that were in scope (skip the others). Possible areas: Strategy, Research, SEO, "
+            "Website copy, Social content, Email sequence, Brand fit\n"
             "## Fix before approving (max 3, most important first; write 'None' if clean)\n"
             "## What the client will receive\n"
             "A plain-language checklist of the final deliverables.\n"
