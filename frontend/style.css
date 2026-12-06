@@ -998,3 +998,9 @@ textarea.field-input { resize: vertical; font-family: inherit; }
   .page-view, #detailModal.modal-backdrop { align-items: stretch; }
   #detailModal .modal-card.page-card { max-height: none; border-radius: 0; padding: 0; }
 }
+
+.linkbtn { border: none; background: none; padding: 0; color: var(--emerald); font: inherit; font-size: inherit; cursor: pointer; text-decoration: underline; }
+.client-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #ecfdf5; color: var(--emerald); font-size: 11px; font-weight: 600; vertical-align: middle; }
+.cb-leads { margin-top: 6px; border-top: 1px solid var(--border); }
+.lead-row { padding: 7px 0; border-bottom: 1px dashed var(--border); font-size: 13px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.lead-row small { color: var(--text-muted); }
