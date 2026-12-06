@@ -1,3 +1,5 @@
+"""Tiny, safe auto-migration so new columns appear on an existing production DB
+without running Alembic by hand. Only ADDs missing columns; never drops anything."""
 import logging
 
 from sqlalchemy import inspect, text
@@ -8,7 +10,7 @@ logger = logging.getLogger("craftloop.schema")
 
 # table -> {column: SQL type}
 NEW_COLUMNS: dict[str, dict[str, str]] = {
-    "tasks": {"selected_agents": "VARCHAR(64)"},
+    "tasks": {"selected_agents": "VARCHAR(64)", "detail_level": "VARCHAR(16)"},
 }
 
 
