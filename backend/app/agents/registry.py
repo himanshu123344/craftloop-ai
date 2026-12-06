@@ -14,6 +14,23 @@ class AgentSpec:
     is_active: bool = True
 
 
+DETAILED_RULE = (
+    " BE THOROUGH AND DETAILED, like a senior consultant: full sections with reasoning, concrete examples and "
+    "step-by-step recommendations, roughly 500-900 words. Use clear headings and bullets, but explain the 'why' behind "
+    "each point. Start with a short 'Quick summary' (2-3 bullets). Mark estimates and assumptions clearly. "
+)
+
+
+def apply_detail(system_prompt: str, detail_level: str | None) -> str:
+    """In 'detailed' mode swap the brevity rules for in-depth rules."""
+    if detail_level != "detailed":
+        return system_prompt
+    import re
+    out = re.sub(r"Keep it under \d+ words\.", "", system_prompt)
+    out = re.sub(r" KEEP IT SHORT AND EASY TO SCAN:.*?(?:unless the goal asks for more\)\.)", DETAILED_RULE, out, flags=re.S)
+    return out
+
+
 COMMON_STYLE = (
     " KEEP IT SHORT AND EASY TO SCAN: start with a 'Quick summary' of 2 bullets, then short bullets and short sentences, "
     "no long paragraphs, no more than about 200 words in total (unless the goal asks for more). "
