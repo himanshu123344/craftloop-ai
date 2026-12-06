@@ -40,6 +40,8 @@ class TaskCreate(BaseModel):
     webhook_url: str | None = None
     # Which agents (1-10) should work on this mission. None / empty = full pipeline.
     agents: list[int] | None = None
+    # "quick" = short summaries, "detailed" = in-depth like a senior consultant
+    detail: str | None = Field(default=None, pattern="^(quick|detailed)$")
 
     @field_validator("agents")
     @classmethod
@@ -92,6 +94,7 @@ class TaskRead(BaseModel):
     webhook_url: str | None = None
     final_output: str | None = None
     selected_agents: str | None = None
+    detail_level: str | None = None
     created_at: datetime
     updated_at: datetime
     model_config = {"from_attributes": True}
