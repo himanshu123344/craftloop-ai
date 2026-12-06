@@ -401,21 +401,24 @@
   </div>
 
   <!-- Mission Detail & Execution Drawer Modal -->
-  <div id="detailModal" class="modal-backdrop hidden">
-    <div class="modal-card modal-wide">
-      <div class="modal-head">
-        <div>
-          <h2 id="dTitle" style="margin:0;font-size:17px;">Mission Inspector</h2>
-          <p id="dDesc" style="margin:4px 0 0;font-size:12px;color:var(--text-muted);"></p>
+  <div id="detailModal" class="modal-backdrop page-view hidden">
+    <div class="modal-card page-card">
+      <div class="pv-bar">
+        <button type="button" onclick="closeModal('detailModal')" class="btn btn-ghost pv-back">← Back</button>
+        <div class="pv-title">
+          <h2 id="dTitle">Mission</h2>
+          <p id="dDesc"></p>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div class="pv-actions">
           <a id="dReportBtn" href="#" target="_blank" class="btn btn-ghost">Client Report / PDF</a>
           <a id="dExportBtn" href="#" target="_blank" class="btn btn-ghost">Export .MD</a>
           <button type="button" id="dRunBtn" onclick="triggerRunSelected()" class="btn btn-gradient" style="min-height:36px;">Start pipeline</button>
           <button type="button" onclick="deleteMission(selectedId)" class="btn btn-ghost btn-danger-text">Delete</button>
-          <button type="button" onclick="closeModal('detailModal')" class="btn btn-ghost">Close</button>
         </div>
       </div>
+      <div class="pv-body">
+      <aside id="dOutline" class="pv-outline"></aside>
+      <div class="pv-main">
 
       <div id="dLiveTop" class="live-top"></div>
 
@@ -455,6 +458,7 @@
           <button type="submit" id="mChatBtn" class="btn btn-gradient" style="min-height:40px;">Send</button>
         </form>
       </div>
+      </div></div>
     </div>
   </div>
 
@@ -549,6 +553,13 @@
           <label class="field-label" for="descInput">Objective &amp; Deliverables</label>
           <textarea id="descInput" rows="3" class="field-input" required placeholder="Who is it for, what are you selling, which platform, what tone, what result do you want?"></textarea>
           <p class="field-hint">Tip: the more specific the brief (audience, offer, tone), the better the result.</p>
+        </div>
+        <div>
+          <label class="field-label" for="detailSelect">How detailed should the answers be?</label>
+          <select id="detailSelect" class="field-input">
+            <option value="detailed" selected>Detailed — in-depth like ChatGPT / Claude (recommended)</option>
+            <option value="quick">Quick — short and easy to scan</option>
+          </select>
         </div>
         <div>
           <label class="field-label">Which agents should work on this mission?</label>
@@ -651,8 +662,8 @@
           <button type="button" onclick="closeModal('studioModal')" class="btn btn-ghost">Close</button>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:240px 1fr;gap:16px;">
-        <div id="studioList" style="display:flex;flex-direction:column;gap:6px;"></div>
+      <div class="studio-grid">
+        <div id="studioList" class="studio-list"></div>
         <form id="studioForm" class="form-grid">
           <div>
             <label class="field-label" for="stRole">Role Title</label>
@@ -667,9 +678,10 @@
             <textarea id="stPrompt" rows="7" class="field-input mono" required></textarea>
           </div>
           <label style="font-size:12px;display:flex;align-items:center;gap:8px;">
-            <input id="stActive" type="checkbox" checked /> Agent Enabled
+            <input id="stActive" type="checkbox" checked /> Agent Enabled <span style="color:var(--text-muted);">(used when a mission has no agents picked)</span>
           </label>
           <button type="submit" class="btn btn-gradient">Save Agent Config</button>
+          <div id="stStatus" role="status" style="font-size:13px;min-height:18px;"></div>
         </form>
       </div>
     </div>
@@ -977,11 +989,13 @@
       document.getElementById('footerSummary').innerHTML = `Showing ${visible.length} of ${total} missions · <label for="f-all" style="color:var(--emerald);cursor:pointer;">View all</label>`;
     }
 
+    window.addEventListener('popstate', () => { document.getElementById('detailModal').classList.add('hidden'); });
     let lastInspected = null;
     async function inspectMission(id) {
       if (id !== lastInspected) { for (const k in accState) delete accState[k]; lastInspected = id; }
       selectedId = id;
       mchatReset();
+      if (document.getElementById('detailModal').classList.contains('hidden')) history.pushState({ m: 1 }, '', '#mission');
       openModal('detailModal');
       const res = await fetch(`${API}/tasks/${id}`);
       if (!res.ok) return;
@@ -1039,8 +1053,23 @@
       if (!html && !isRunning) html = '<p style="color:var(--text-muted);font-size:13px;">Press <strong>Start pipeline</strong> to put your agents to work.</p>';
       document.getElementById('dExecList').innerHTML = html;
       document.getElementById('dToolbar').classList.toggle('hidden', doneList.length < 2);
+      buildOutline();
     }
 
+    function buildOutline() {
+      const items = [...document.querySelectorAll('#dExecList details.acc')].map(d => {
+        const icon = d.querySelector('.acc-icon')?.textContent || '•';
+        const label = d.querySelector('.acc-title strong')?.textContent || '';
+        return `<button type="button" onclick="jumpToSection('${d.dataset.key}')">${icon} <span>${esc(label)}</span><i>✓</i></button>`;
+      });
+      items.push(`<button type="button" onclick="document.getElementById('mChat').scrollIntoView({behavior:'smooth'})">💬 <span>Ask about this mission</span></button>`);
+      document.getElementById('dOutline').innerHTML = '<div class="pv-outline-title">Contents</div>' + items.join('');
+    }
+    function jumpToSection(key) {
+      const d = document.querySelector(`#dExecList details.acc[data-key="${key}"]`);
+      if (!d) return; d.open = true; accState[key] = true;
+      d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
     const accState = {};
     const AGENT_INFO = {
       1: { icon: '🧭', title: 'Strategy & Goals', blurb: 'Your objective, audience and plan' },
@@ -1175,7 +1204,7 @@
         return;
       }
       document.getElementById('studioList').innerHTML = studioCache.map(a =>
-        `<button type="button" onclick="activeStudioKey='${a.name}';renderStudio();" class="btn btn-ghost" style="justify-content:flex-start;${a.name===activeStudioKey?'border-color:var(--emerald);background:#ecfdf5;':''}">${a.step_order}. ${a.role_title}</button>`
+        `<button type="button" onclick="pickStudioAgent('${a.name}')" class="btn btn-ghost" style="justify-content:flex-start;${a.name===activeStudioKey?'border-color:var(--emerald);background:#ecfdf5;':''}">${a.step_order}. ${esc(a.role_title)}</button>`
       ).join('');
       const cur = studioCache.find(a => a.name === activeStudioKey);
       if (cur) {
@@ -1187,10 +1216,17 @@
       }
     }
 
+    let studioDirty = false;
+    function pickStudioAgent(name) {
+      if (studioDirty && name !== activeStudioKey && !confirm('You have unsaved changes for this agent. Discard them?')) return;
+      studioDirty = false; activeStudioKey = name; document.getElementById('stStatus').textContent = ''; renderStudio();
+    }
+    ['stRole', 'stTokens', 'stPrompt', 'stActive'].forEach(id => document.getElementById(id).addEventListener('input', () => { studioDirty = true; }));
     document.getElementById('studioForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!activeStudioKey) return;
-      await fetch(`${API}/agents/${activeStudioKey}`, {
+      const st = document.getElementById('stStatus'); st.style.color = 'var(--text-muted)'; st.textContent = 'Saving…';
+      const resp = await fetch(`${API}/agents/${activeStudioKey}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1199,15 +1235,25 @@
           system_prompt: document.getElementById('stPrompt').value,
           is_active: document.getElementById('stActive').checked,
         })
-      });
+      }).catch(() => null);
+      if (!resp || !resp.ok) {
+        let msg = 'Could not save. Check the role title and prompt (prompt needs at least 10 characters).';
+        try { const j = await resp.json(); if (resp.status === 401) msg = 'PIN required. Unlock the workspace and try again.'; } catch (_) {}
+        st.style.color = 'var(--rose)'; st.textContent = msg; return;
+      }
+      studioDirty = false;
       await syncAll();
       renderStudio();
+      st.style.color = 'var(--emerald-bright)'; st.textContent = 'Saved ✓ — used from the next mission run.';
     });
 
     async function resetStudioAgents() {
+      if (!confirm('Reset ALL agents to the default prompts? Your edits will be lost.')) return;
       await fetch(`${API}/agents/reset`, { method: 'POST' });
+      studioDirty = false;
       await syncAll();
       renderStudio();
+      const st = document.getElementById('stStatus'); st.style.color = 'var(--emerald-bright)'; st.textContent = 'All agents reset to defaults ✓';
     }
 
     async function openScheduleModal() {
@@ -1314,6 +1360,7 @@
           brand_id: document.getElementById('brandSelect').value || null,
           webhook_url: document.getElementById('webhookInput').value.trim() || null,
           agents: pickedAgents(),
+          detail: document.getElementById('detailSelect').value,
         })
       });
       if (!res.ok) { alert('Could not create the mission. Please check the details and try again.'); return; }
