@@ -1,21 +1,16 @@
-"""Chat features:
-1) Mission assistant  - chat about a mission's results (admin, PIN protected under /api/v1)
-2) Website chatbots   - sell/embed a support bot for a client (admin CRUD under /api/v1,
-                        public chat + embed script under /public, /chat, /embed so customers need no PIN)
-"""
 import html
 import re
 import time
 from collections import defaultdict, deque
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.session import get_db
-from app.models.domain import AgentExecution, Chatbot, Task
+from app.models.domain import AgentExecution, Chatbot, ChatbotLead, Task
 from app.services.ollama_service import ollama_service
 
 router = APIRouter(tags=["Chat assistants"])          # mounted under /api/v1 (PIN protected)
@@ -131,6 +126,38 @@ async def delete_chatbot(bot_id: str, db: AsyncSession = Depends(get_db)):
     return Response(status_code=204)
 
 
+class LeadIn(BaseModel):
+    name: str = Field(default="", max_length=120)
+    contact: str = Field(min_length=5, max_length=160)
+    note: str = Field(default="", max_length=500)
+
+
+@router.get("/chatbots/{bot_id}/leads")
+async def list_leads(bot_id: str, db: AsyncSession = Depends(get_db)):
+    rows = (await db.execute(
+        select(ChatbotLead).where(ChatbotLead.chatbot_id == bot_id).order_by(ChatbotLead.created_at.desc())
+    )).scalars().all()
+    return [{"id": r.id, "name": r.name, "contact": r.contact, "note": r.note,
+             "created_at": r.created_at.isoformat() if r.created_at else None} for r in rows]
+
+
+@router.get("/chatbots/{bot_id}/leads.csv")
+async def leads_csv(bot_id: str, db: AsyncSession = Depends(get_db)):
+    import csv, io
+    rows = (await db.execute(
+        select(ChatbotLead).where(ChatbotLead.chatbot_id == bot_id).order_by(ChatbotLead.created_at.desc())
+    )).scalars().all()
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["date", "name", "contact", "note"])
+    for r in rows:
+        # prefix risky cells so spreadsheets do not run them as formulas
+        safe = lambda v: ("'" + v) if v[:1] in ("=", "+", "-", "@") else v
+        w.writerow([r.created_at.strftime("%Y-%m-%d %H:%M") if r.created_at else "", safe(r.name), safe(r.contact), safe(r.note)])
+    return PlainTextResponse(buf.getvalue(), media_type="text/csv",
+                             headers={"Content-Disposition": 'attachment; filename="leads.csv"'})
+
+
 # ---------------------------------------------------------------- 3) public chat (no PIN, rate limited)
 _hits: dict[str, deque] = defaultdict(deque)
 
@@ -178,6 +205,17 @@ async def public_chat(bot_id: str, payload: ChatIn, request: Request, db: AsyncS
     return {"reply": reply}
 
 
+@public_router.post("/public/chatbots/{bot_id}/lead")
+async def public_lead(bot_id: str, payload: LeadIn, request: Request, db: AsyncSession = Depends(get_db)):
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "x")).split(",")[0].strip()
+    if not _allowed(f"lead:{ip}:{bot_id}", 5, 600):
+        return JSONResponse(status_code=429, content={"ok": False, "detail": "Too many submissions. Try again later."})
+    await _get_bot(db, bot_id)
+    db.add(ChatbotLead(chatbot_id=bot_id, name=payload.name.strip(), contact=payload.contact.strip(), note=payload.note.strip()))
+    await db.commit()
+    return {"ok": True}
+
+
 @public_router.get("/public/chatbots/{bot_id}/config")
 async def public_config(bot_id: str, db: AsyncSession = Depends(get_db)):
     bot = await _get_bot(db, bot_id)
@@ -204,12 +242,24 @@ button:disabled{opacity:.5}
 <header>__NAME__<small>__BIZ__</small></header>
 <div id="log"></div>
 <form id="f"><input id="i" maxlength="600" placeholder="Type your message..." autocomplete="off"/><button id="s">Send</button></form>
-<div class="foot">Powered by Craftloop AI</div>
+<div id="lead" style="display:none;padding:10px;background:#fff;border-top:1px solid #e2e8f0">
+  <input id="ln" placeholder="Your name" maxlength="120" style="width:100%;margin-bottom:6px"/>
+  <input id="lc" placeholder="Phone or email" maxlength="160" style="width:100%;margin-bottom:6px"/>
+  <button type="button" id="lb" style="width:100%;padding:10px">Send my details</button>
+</div>
+<div class="foot"><a href="#" id="lk" style="color:__ACCENT__;text-decoration:none;font-weight:600">Leave your contact for a call back</a> · Powered by Craftloop AI</div>
 <script>
 const BOT="__ID__", log=document.getElementById('log'), inp=document.getElementById('i'), btn=document.getElementById('s');
 let hist=[];
 function add(t,c){const d=document.createElement('div');d.className='m '+c;d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
 add(__GREETING__,'b');
+document.getElementById('lk').onclick=e=>{e.preventDefault();const l=document.getElementById('lead');l.style.display=l.style.display==='none'?'block':'none'};
+document.getElementById('lb').onclick=async()=>{
+  const c=document.getElementById('lc').value.trim();if(c.length<5){add('Please enter a valid phone number or email.','b');return}
+  const r=await fetch('/public/chatbots/'+BOT+'/lead',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:document.getElementById('ln').value.trim(),contact:c})});
+  document.getElementById('lead').style.display='none';
+  add(r.ok?'Thank you! The team will contact you soon.':'Sorry, could not save your details. Please try again later.','b');
+};
 document.getElementById('f').onsubmit=async e=>{
   e.preventDefault();const t=inp.value.trim();if(!t)return;inp.value='';add(t,'u');btn.disabled=true;
   const w=add('...','b');
