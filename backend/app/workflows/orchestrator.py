@@ -3,7 +3,7 @@ import time
 from sqlalchemy import delete, select
 from app.database.session import AsyncSessionLocal
 from app.models.domain import BrandProfile, Task, AgentExecution, Approval
-from app.agents.registry import get_effective_pipeline
+from app.agents.registry import apply_detail, get_effective_pipeline
 from app.services.ollama_service import ollama_service
 from app.services.scheduler_service import dispatch_webhook
 from app.tools.web_search import search_web_snippets
@@ -187,7 +187,8 @@ async def run_agent_pipeline(task_id: str) -> None:
 
                 t0 = time.perf_counter()
                 output_text = await ollama_service.generate(
-                    spec.system_prompt, user_prompt, max_tokens=spec.max_tokens
+                    apply_detail(spec.system_prompt, task.detail_level), user_prompt,
+                    max_tokens=max(spec.max_tokens, 1800) if task.detail_level == "detailed" else spec.max_tokens
                 )
                 elapsed_ms = int((time.perf_counter() - t0) * 1000)
 
