@@ -47,6 +47,7 @@ class Task(Base):
     final_output: Mapped[str | None] = mapped_column(Text, nullable=True)
     # e.g. "2,3" = only agents 02 and 03 run. NULL = full pipeline (all enabled agents).
     selected_agents: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    detail_level: Mapped[str | None] = mapped_column(String(16), nullable=True)  # "quick" | "detailed"
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
