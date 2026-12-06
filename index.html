@@ -293,6 +293,8 @@
             </div>
           </div>
 
+          <select id="clientFilter" class="field-input hidden" onchange="setClientFilter(this.value)" style="margin:0 0 10px;max-width:260px;" aria-label="Filter by client"></select>
+
           <div class="empty-running is-empty" id="emptyRunningBox">
             <p style="margin:0;">No running missions right now. Launch a mission and your agents will start working on it.</p>
             <a href="#launch-mission" onclick="openModal('missionModal'); return false;" class="btn btn-gradient">Launch Mission</a>
@@ -412,6 +414,7 @@
         <div class="pv-actions">
           <a id="dReportBtn" href="#" target="_blank" class="btn btn-ghost">Client Report / PDF</a>
           <a id="dExportBtn" href="#" target="_blank" class="btn btn-ghost">Export .MD</a>
+          <button type="button" onclick="emailReport()" class="btn btn-ghost">✉️ Email report</button>
           <button type="button" id="dRunBtn" onclick="triggerRunSelected()" class="btn btn-gradient" style="min-height:36px;">Start pipeline</button>
           <button type="button" onclick="deleteMission(selectedId)" class="btn btn-ghost btn-danger-text">Delete</button>
         </div>
@@ -913,6 +916,10 @@
           const sel = document.getElementById('brandSelect');
           const prevVal = sel.value;
           document.getElementById('navBrandCount').textContent = brands.length;
+          brandsMap = Object.fromEntries(brands.map(b => [b.id, b.name]));
+          if (tasksCache.length) renderLiveMissions(tasksCache);
+          const cf = document.getElementById('clientFilter');
+          if (cf) { const prev = cf.value; cf.innerHTML = '<option value="">All clients</option>' + brands.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join(''); cf.value = prev; cf.classList.toggle('hidden', !brands.length); }
           sel.innerHTML = '<option value="">-- General Mode --</option>' +
             brands.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
           if (prevVal) sel.value = prevVal;
@@ -945,6 +952,9 @@
       }
     }
 
+    let brandsMap = {};
+    let clientFilterId = '';
+    function setClientFilter(v) { clientFilterId = v; renderLiveMissions(tasksCache); }
     function renderLiveMissions(items) {
       const total = items.length;
       const run = items.filter(t => ['running', 'queued', 'approved_to_finalize'].includes(t.status)).length;
@@ -966,7 +976,7 @@
         return { dot: 'dot-pending', badge: 'badge-pending', btn: 'btn-ghost', cta: 'Open', filter: 'pending' };
       };
 
-      const visible = items.slice(0, 10);
+      const visible = items.filter(t => !clientFilterId || t.brand_id === clientFilterId).slice(0, 10);
       document.getElementById('missionList').innerHTML = visible.map(t => {
         const m = mapStatus(t.status);
         return `
@@ -974,7 +984,7 @@
             <div class="mission-info">
               <span class="status-dot ${m.dot}" aria-hidden="true"></span>
               <div class="mission-text">
-                <h3 class="mission-title">${esc(t.title)}</h3>
+                <h3 class="mission-title">${esc(t.title)}${t.brand_id && brandsMap[t.brand_id] ? ` <span class="client-tag">${esc(brandsMap[t.brand_id])}</span>` : ''}</h3>
                 <p class="mission-desc">${esc(t.description)}</p>
               </div>
             </div>
@@ -1085,6 +1095,7 @@
     };
     function wordCount(txt) { return (String(txt || '').match(/\S+/g) || []).length; }
     function accHtml(key, open, icon, title, blurb, text, tag, e) {
+      const step = e ? e.step_order : (key === 'final' ? 10 : 0);
       const meta = [];
       meta.push(`${wordCount(text).toLocaleString()} words`);
       if (e && e.duration_ms) meta.push(`${(e.duration_ms / 1000).toFixed(0)}s`);
@@ -1094,8 +1105,32 @@
         <summary><span class="acc-icon">${icon}</span>
           <span class="acc-title"><strong>${esc(title)}</strong><small>${esc(blurb)}${blurb ? ' · ' : ''}${meta.join(' · ')}</small></span>
           ${badge}<span class="acc-chev" aria-hidden="true">▾</span></summary>
-        <div class="acc-body"><div class="acc-actions"><button type="button" class="btn btn-ghost" onclick="copyText(this, decodeURIComponent('${encodeURIComponent(text)}'))">Copy</button></div>
+        <div class="acc-body"><div class="acc-actions">${step ? `<button type="button" class="btn btn-ghost" onclick="reviseSection(${step}, this)">✏️ Request changes</button>` : ''}<button type="button" class="btn btn-ghost" onclick="copyText(this, decodeURIComponent('${encodeURIComponent(text)}'))">Copy</button></div>
         <div class="md">${renderMarkdown(text)}</div></div></details>`;
+    }
+    async function reviseSection(step, btn) {
+      const fb = prompt('What should change? (example: make it shorter, friendlier, add more examples, target students)');
+      if (!fb || fb.trim().length < 3) return;
+      const old = btn.textContent; btn.disabled = true; btn.textContent = 'Rewriting…';
+      try {
+        const r = await fetch(`${API}/tasks/${selectedId}/revise`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ step, feedback: fb.trim() }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { alert(j.detail || 'Could not rewrite right now. Try again in a minute.'); }
+        else {
+          await inspectMission(selectedId);
+          if (j.final_report_may_be_outdated) alert('Done ✓ Your Final Client Report was built from the old version. Use "Request changes" on the Final Report too if you want it updated.');
+        }
+      } catch (_) { alert('Network problem. Try again.'); }
+      btn.disabled = false; btn.textContent = old;
+    }
+    async function emailReport() {
+      const to = prompt('Send the client report to which email address?');
+      if (!to) return;
+      const b = getBranding();
+      const r = await fetch(`${API}/tasks/${selectedId}/email`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: to.trim(), agency_name: b.agency_name, accent: b.accent, footer_note: b.footer_note }) });
+      const j = await r.json().catch(() => ({}));
+      alert(r.ok ? `Report sent to ${to.trim()} ✓` : (typeof j.detail === 'string' ? j.detail : 'Please enter a valid email address.'));
     }
     function toggleAllAcc(open) { document.querySelectorAll('#dExecList details.acc').forEach(d => { d.open = open; accState[d.dataset.key] = open; }); }
     async function copyText(btn, txt) {
@@ -1418,10 +1453,17 @@
     }
 
     // Safe Markdown -> HTML (everything is escaped first). Tables become simple bullets.
+    function imageUrl(clean, seed) {
+      return 'https://image.pollinations.ai/prompt/' + encodeURIComponent(clean.slice(0, 300) + ', clean modern social media photo, no text') + '?width=768&height=768&nologo=true' + (seed ? '&seed=' + seed : '');
+    }
     function imageHtml(prompt) {
       const clean = prompt.replace(/[*_`]/g, '').trim();
-      const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(clean.slice(0, 300) + ', clean modern social media photo, no text') + '?width=768&height=768&nologo=true';
-      return `<figure class="gen-img"><img src="${url}" alt="${esc(clean.slice(0, 120))}" loading="lazy" onerror="this.parentNode.classList.add('img-failed')"><figcaption>AI-generated visual idea · <a href="${url}" target="_blank" rel="noopener">open / download</a></figcaption></figure>`;
+      const url = imageUrl(clean);
+      return `<figure class="gen-img" data-prompt="${esc(clean)}"><img src="${url}" alt="${esc(clean.slice(0, 120))}" loading="lazy" onerror="this.parentNode.classList.add('img-failed')"><figcaption>AI-generated visual idea · <button type="button" class="linkbtn" onclick="regenImage(this)">🔄 New image</button> · <a href="${url}" target="_blank" rel="noopener" class="img-open">open / download</a></figcaption></figure>`;
+    }
+    function regenImage(btn) {
+      const fig = btn.closest('figure'); const url = imageUrl(fig.dataset.prompt, Math.floor(Math.random() * 1e6));
+      fig.classList.remove('img-failed'); fig.querySelector('img').src = url; fig.querySelector('.img-open').href = url;
     }
     function renderMarkdown(src) {
       let text = String(src ?? '');
@@ -1630,10 +1672,25 @@
             <span style="display:flex;gap:6px;flex-wrap:wrap;">
               <a class="btn btn-ghost" style="min-height:32px;" target="_blank" rel="noopener" href="/chat/${b.id}">Test chat</a>
               <button type="button" class="btn btn-ghost" style="min-height:32px;" onclick="copyText(this, ${esc(JSON.stringify(embedCode(b.id)))})">Copy embed code</button>
+              <button type="button" class="btn btn-ghost" style="min-height:32px;" onclick="toggleLeads('${b.id}')">📥 Leads</button>
               <button type="button" class="btn btn-ghost btn-danger-text" style="min-height:32px;" onclick="deleteChatbot('${b.id}')">Delete</button>
             </span></div>
-          <code class="cb-code">${esc(embedCode(b.id))}</code></div>`).join('');
+          <code class="cb-code">${esc(embedCode(b.id))}</code>
+          <div id="leads-${b.id}" class="cb-leads hidden"></div></div>`).join('');
       } catch (_) { box.textContent = 'Could not load chatbots.'; }
+    }
+    async function toggleLeads(id) {
+      const box = document.getElementById('leads-' + id);
+      if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden'); box.textContent = 'Loading…';
+      const r = await fetch(`${API}/chatbots/${id}/leads`); const list = r.ok ? await r.json() : [];
+      if (!list.length) { box.innerHTML = '<p style="font-size:13px;color:var(--text-muted);margin:8px 0 0;">No leads yet. Customers who tap "Leave your contact" in the chat appear here.</p>'; return; }
+      box.innerHTML = `<div style="display:flex;justify-content:space-between;margin:10px 0 6px;"><strong style="font-size:13px;">${list.length} lead${list.length === 1 ? '' : 's'}</strong><button type="button" class="btn btn-ghost" style="min-height:30px;" onclick="downloadLeads('${id}')">Download CSV</button></div>` +
+        list.slice(0, 50).map(l => `<div class="lead-row"><b>${esc(l.name || 'No name')}</b> · ${esc(l.contact)}<small>${esc((l.created_at || '').slice(0, 16).replace('T', ' '))}</small></div>`).join('');
+    }
+    async function downloadLeads(id) {
+      const r = await fetch(`${API}/chatbots/${id}/leads.csv`); const blob = await r.blob();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'leads.csv'; a.click(); URL.revokeObjectURL(a.href);
     }
     async function saveChatbot(e) {
       e.preventDefault(); const err = document.getElementById('cbErr'); err.textContent = '';
