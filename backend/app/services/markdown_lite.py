@@ -1,3 +1,8 @@
+"""Small, dependency-free Markdown helpers.
+
+- normalize_output(): turns Markdown pipe tables (which AI models love and clients hate) into bullet lists.
+- render_markdown(): safe Markdown -> HTML for reports (everything is HTML-escaped first).
+"""
 import html
 import re
 
