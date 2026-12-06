@@ -1,0 +1,28 @@
+CRAFTLOOP AI - FULL LATEST VERSION (all changes together)
+Upload to GitHub one file at a time, IN THIS ORDER. Keep the same folder path. After the last file, wait for Render to show "Live".
+
+BACKEND (in this order)
+ 1. backend/app/models/domain.py
+ 2. backend/app/database/ensure_schema.py
+ 3. backend/app/core/config.py
+ 4. backend/app/services/markdown_lite.py
+ 5. backend/app/services/ollama_service.py
+ 6. backend/app/tools/web_page.py
+ 7. backend/app/tools/web_search.py
+ 8. backend/app/schemas/task.py
+ 9. backend/app/agents/registry.py
+10. backend/app/workflows/orchestrator.py
+11. backend/app/api/tasks.py
+12. backend/app/api/studio_extras.py
+13. backend/app/api/chat.py            (new file)
+14. backend/app/api/revise_email.py    (new file)
+15. backend/app/main.py                (LAST backend file)
+
+FRONTEND
+16. frontend/manifest.webmanifest, frontend/icon-192.png, frontend/icon-512.png (new)
+17. frontend/style.css
+18. frontend/index.html
+Root copies (index.html, style.css, manifest.webmanifest, icon-192.png, icon-512.png) only if your repo has them at the top level.
+
+TIP: turn OFF Auto-Deploy in Render before uploading, then turn it ON after the last file (or deploy manually once).
+Render env vars: LLM_API_KEY, LLM_BASE_URL, LLM_MODEL (your AI provider); optional BREVO_API_KEY + MAIL_FROM (email); AGENCY_ACCESS_PIN.
