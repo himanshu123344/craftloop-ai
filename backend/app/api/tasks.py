@@ -76,6 +76,7 @@ async def create_task(payload: TaskCreate, db: AsyncSession = Depends(get_db)):
         description=payload.description,
         brand_id=payload.brand_id or None,
         webhook_url=payload.webhook_url or None,
+        detail_level=payload.detail,
         selected_agents=",".join(str(a) for a in payload.agents) if payload.agents else None,
         status="pending",
     )
